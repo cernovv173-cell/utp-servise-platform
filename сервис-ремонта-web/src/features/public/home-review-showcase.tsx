@@ -35,7 +35,7 @@ export const HomeReviewShowcase = () => {
       </div>
 
       <div className="mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {reviews.slice(0, 1).map((review) => (
+        {reviews.map((review) => (
           <article
             key={review.id}
             className="overflow-hidden rounded-2xl border border-slate-200 bg-white/85 shadow-sm dark:border-[#405b9c]/40 dark:bg-[#0c142b]/85"
