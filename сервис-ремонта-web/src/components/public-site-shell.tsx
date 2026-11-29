@@ -180,13 +180,12 @@ export const PublicSiteShell = ({ children }: { children: ReactNode }) => {
             >
               <ShoppingBag size={14} aria-hidden="true" /> Магазин
             </Link>
-            <PublicAuthTrigger
-              intent="login"
-              nextPath="/news"
+            <Link
+              to="/vk-news"
               className="shrink-0 rounded-lg px-3 py-2 text-xs font-medium text-slate-600 dark:text-[#a8b5d4]"
             >
-              Новости
-            </PublicAuthTrigger>
+              Новости VK
+            </Link>
             <PublicAuthTrigger
               intent="login"
               className="shrink-0 rounded-lg px-3 py-2 text-xs font-medium text-slate-600 dark:text-[#a8b5d4]"
@@ -239,13 +238,12 @@ export const PublicSiteShell = ({ children }: { children: ReactNode }) => {
               >
                 Политика конфиденциальности
               </a>
-              <PublicAuthTrigger
-                intent="login"
-                nextPath="/news"
+              <Link
+                to="/vk-news"
                 className="font-medium hover:text-blue-700 dark:hover:text-cyan-300"
               >
-                Новости
-              </PublicAuthTrigger>
+                Новости VK
+              </Link>
               <AppInstallButton />
               <PublicAuthTrigger
                 intent="register"

@@ -34,6 +34,7 @@ import { Route as ScenarioPreviewRouteImport } from './routes/scenario-preview'
 import { Route as ShopRouteImport } from './routes/shop'
 import { Route as SupportRouteImport } from './routes/support'
 import { Route as UslugiRouteImport } from './routes/uslugi'
+import { Route as VkNewsRouteImport } from './routes/vk-news'
 import { Route as WorkStoriesRouteImport } from './routes/work-stories'
 import { Route as AdminAnalyticsRouteImport } from './routes/admin.analytics'
 import { Route as AdminApkRouteImport } from './routes/admin.apk'
@@ -189,6 +190,11 @@ const SupportRoute = SupportRouteImport.update({
 const UslugiRoute = UslugiRouteImport.update({
   id: '/uslugi',
   path: '/uslugi',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VkNewsRoute = VkNewsRouteImport.update({
+  id: '/vk-news',
+  path: '/vk-news',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WorkStoriesRoute = WorkStoriesRouteImport.update({
@@ -375,6 +381,7 @@ export interface FileRoutesByFullPath {
   '/shop': typeof ShopRoute
   '/support': typeof SupportRouteWithChildren
   '/uslugi': typeof UslugiRouteWithChildren
+  '/vk-news': typeof VkNewsRoute
   '/work-stories': typeof WorkStoriesRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/apk': typeof AdminApkRoute
@@ -431,6 +438,7 @@ export interface FileRoutesByTo {
   '/scenario-preview': typeof ScenarioPreviewRoute
   '/shop': typeof ShopRoute
   '/support': typeof SupportRouteWithChildren
+  '/vk-news': typeof VkNewsRoute
   '/work-stories': typeof WorkStoriesRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/apk': typeof AdminApkRoute
@@ -490,6 +498,7 @@ export interface FileRoutesById {
   '/shop': typeof ShopRoute
   '/support': typeof SupportRouteWithChildren
   '/uslugi': typeof UslugiRouteWithChildren
+  '/vk-news': typeof VkNewsRoute
   '/work-stories': typeof WorkStoriesRoute
   '/admin/analytics': typeof AdminAnalyticsRoute
   '/admin/apk': typeof AdminApkRoute
@@ -550,6 +559,7 @@ export interface FileRouteTypes {
     | '/shop'
     | '/support'
     | '/uslugi'
+    | '/vk-news'
     | '/work-stories'
     | '/admin/analytics'
     | '/admin/apk'
@@ -606,6 +616,7 @@ export interface FileRouteTypes {
     | '/scenario-preview'
     | '/shop'
     | '/support'
+    | '/vk-news'
     | '/work-stories'
     | '/admin/analytics'
     | '/admin/apk'
@@ -664,6 +675,7 @@ export interface FileRouteTypes {
     | '/shop'
     | '/support'
     | '/uslugi'
+    | '/vk-news'
     | '/work-stories'
     | '/admin/analytics'
     | '/admin/apk'
@@ -723,6 +735,7 @@ export interface RootRouteChildren {
   ShopRoute: typeof ShopRoute
   SupportRoute: typeof SupportRouteWithChildren
   UslugiRoute: typeof UslugiRouteWithChildren
+  VkNewsRoute: typeof VkNewsRoute
   WorkStoriesRoute: typeof WorkStoriesRoute
   StaffTechnicianIdRoute: typeof StaffTechnicianIdRoute
   ProductKindItemIdRoute: typeof ProductKindItemIdRoute
@@ -903,6 +916,13 @@ declare module '@tanstack/react-router' {
       path: '/uslugi'
       fullPath: '/uslugi'
       preLoaderRoute: typeof UslugiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/vk-news': {
+      id: '/vk-news'
+      path: '/vk-news'
+      fullPath: '/vk-news'
+      preLoaderRoute: typeof VkNewsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/work-stories': {
@@ -1252,6 +1272,7 @@ const rootRouteChildren: RootRouteChildren = {
   ShopRoute: ShopRoute,
   SupportRoute: SupportRouteWithChildren,
   UslugiRoute: UslugiRouteWithChildren,
+  VkNewsRoute: VkNewsRoute,
   WorkStoriesRoute: WorkStoriesRoute,
   StaffTechnicianIdRoute: StaffTechnicianIdRoute,
   ProductKindItemIdRoute: ProductKindItemIdRoute,

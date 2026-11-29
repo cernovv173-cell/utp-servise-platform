@@ -1,8 +1,9 @@
-import { ArrowUpRight } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { ArrowRight, ArrowUpRight } from "lucide-react";
 
 import { BrandLogo } from "@/components/brand-logo";
 
-const VK_COMMUNITY_URL = "https://vk.ru/remont_pk_puhkino";
+import { VK_COMMUNITY_URL } from "@/features/public/vk-community";
 
 export const VkCommunityCard = () => (
   <section className="mx-auto max-w-7xl px-4 py-5 md:px-8" aria-labelledby="vk-community-title">
@@ -24,15 +25,23 @@ export const VkCommunityCard = () => (
           Загляните в наше сообщество: там публикуются новости сервиса и объявления.
         </p>
       </div>
-      <a
-        href={VK_COMMUNITY_URL}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label="Открыть сообщество ЕНОТ СЕРВИС во ВКонтакте в новой вкладке"
-        className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#0077ff] px-5 font-semibold text-white shadow-sm transition hover:bg-[#0065db] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0077ff]"
-      >
-        Читать в VK <ArrowUpRight size={17} aria-hidden="true" />
-      </a>
+      <div className="flex flex-col items-stretch gap-2 sm:items-end">
+        <Link
+          to="/vk-news"
+          className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#0077ff] px-5 font-semibold text-white shadow-sm transition hover:bg-[#0065db] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0077ff]"
+        >
+          Смотреть новости <ArrowRight size={17} aria-hidden="true" />
+        </Link>
+        <a
+          href={VK_COMMUNITY_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Открыть сообщество ЕНОТ СЕРВИС во ВКонтакте в новой вкладке"
+          className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold text-blue-700 transition hover:bg-blue-100/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0077ff] dark:text-cyan-200 dark:hover:bg-white/5"
+        >
+          Открыть VK <ArrowUpRight size={16} aria-hidden="true" />
+        </a>
+      </div>
     </div>
   </section>
 );
