@@ -1,11 +1,22 @@
 import { repairDeviceTypeLabel } from "@/features/catalog/catalog-model";
 
-import type { RepairOrder, RepairReceipt } from "@/lib/api";
+import type { CompanyInfo, RepairOrder, RepairReceipt } from "@/lib/api";
 
 export type RepairReceiptOrderDetails = Pick<
   RepairOrder,
-  "serviceNumber" | "deviceType" | "deviceBrand" | "deviceModel"
+  | "serviceNumber"
+  | "deviceType"
+  | "deviceBrand"
+  | "deviceModel"
+  | "address"
+  | "repairLocation"
+  | "assignedTechnician"
 >;
+
+export type RepairReceiptContext = {
+  company?: Pick<CompanyInfo, "name" | "address">;
+  administratorName?: string | null;
+};
 
 export const repairReceiptPaymentMethodLabels: Record<
   NonNullable<RepairReceipt["paymentMethod"]>,
@@ -25,6 +36,7 @@ export const formatRepairReceiptDateTime = (value: string) =>
 export const getRepairReceiptDocumentModel = (
   order: RepairReceiptOrderDetails,
   receipt: RepairReceipt,
+  context: RepairReceiptContext = {},
 ) => {
   const isPaid = receipt.paymentStatus === "PAID";
   const deviceDescription = [
@@ -42,6 +54,11 @@ export const getRepairReceiptDocumentModel = (
     issuedAtLabel: formatRepairReceiptDateTime(receipt.issuedAt),
     customerName: receipt.customerName,
     customerPhone: receipt.customerPhone,
+    customerAddress: order.address.trim() || "Не указан в заявке",
+    serviceName: context.company?.name.trim() || "ЕНОТ СЕРВИС",
+    serviceAddress: context.company?.address.trim() || "Не указан в настройках сервиса",
+    technicianName: order.assignedTechnician?.displayName.trim() || "Не назначен",
+    administratorName: context.administratorName?.trim() || "",
     deviceDescription,
     items: receipt.itemsSnapshot,
     totalRub: receipt.totalRub,

@@ -1,4 +1,5 @@
 import {
+  type RepairReceiptContext,
   type RepairReceiptOrderDetails,
   formatRepairReceiptRubles,
   getRepairReceiptDocumentModel,
@@ -22,8 +23,9 @@ const escapeHtml = (value: string | number | null | undefined) =>
 export const buildRepairReceiptPrintHtml = (
   order: RepairReceiptOrderDetails,
   receipt: RepairReceipt,
+  context: RepairReceiptContext = {},
 ) => {
-  const document = getRepairReceiptDocumentModel(order, receipt);
+  const document = getRepairReceiptDocumentModel(order, receipt, context);
   const itemRows = document.items.length
     ? document.items
         .map(
@@ -49,6 +51,9 @@ export const buildRepairReceiptPrintHtml = (
         <p><strong>Способ оплаты:</strong> ${escapeHtml(document.paymentMethodLabel ?? "не указан в системе")}</p>
       </div>`
     : `<p class="notice"><strong>Оплата ещё не зарегистрирована.</strong> Этот предварительный расчёт не подтверждает получение денежных средств.</p>`;
+  const administratorName = document.administratorName
+    ? `<strong>${escapeHtml(document.administratorName)}</strong>`
+    : '<span class="signature-line"></span>';
 
   return `<!doctype html>
 <html lang="ru">
@@ -80,6 +85,10 @@ export const buildRepairReceiptPrintHtml = (
       .payment-details, .notice { margin-top: 12px; padding-top: 8px; border-top: 1px solid #bbb; }
       .payment-details p + p { margin-top: 3px; }
       .notice { padding: 8px; background: #f1f1f1; }
+      .signatures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 20px; break-inside: avoid; }
+      .signature { min-width: 0; }
+      .signature-line { display: block; min-height: 22px; border-bottom: 1px solid #555; }
+      .signature-caption { margin-top: 4px; color: #444; font-size: 9px; }
       footer { margin-top: 14px; padding-top: 8px; border-top: 1px solid #bbb; color: #444; font-size: 9px; }
       @media print { main { max-width: none; } }
     </style>
@@ -87,7 +96,7 @@ export const buildRepairReceiptPrintHtml = (
   <body>
     <main>
       <header>
-        <p class="brand">ЕНОТ СЕРВИС · внутренний документ</p>
+        <p class="brand">${escapeHtml(document.serviceName)} · внутренний документ</p>
         <h1>${escapeHtml(document.documentTitle)}</h1>
         <p class="document-number">№ документа: <strong>${escapeHtml(document.documentNumber)}</strong></p>
       </header>
@@ -95,6 +104,9 @@ export const buildRepairReceiptPrintHtml = (
         <p><span class="meta-label">Сервисный номер</span><strong>${escapeHtml(document.serviceNumber)}</strong></p>
         <p><span class="meta-label">Документ сформирован</span>${escapeHtml(document.issuedAtLabel)}</p>
         <p><span class="meta-label">Клиент</span>${escapeHtml(document.customerName)}${document.customerPhone ? `<br>${escapeHtml(document.customerPhone)}` : ""}</p>
+        <p><span class="meta-label">Адрес клиента / место ремонта</span>${escapeHtml(document.customerAddress)}</p>
+        <p><span class="meta-label">Адрес сервиса</span>${escapeHtml(document.serviceAddress)}</p>
+        <p><span class="meta-label">Мастер</span>${escapeHtml(document.technicianName)}</p>
         <p><span class="meta-label">Устройство</span>${escapeHtml(document.deviceDescription)}</p>
       </section>
       <section aria-label="Позиции расчёта">
@@ -107,13 +119,31 @@ export const buildRepairReceiptPrintHtml = (
         <div class="total-line total-final"><dt>${escapeHtml(document.amountLabel)}</dt><dd>${escapeHtml(formatRepairReceiptRubles(document.amountRub))}</dd></div>
       </dl>
       ${paymentDetails}
+      <section class="signatures" aria-label="Подписи">
+        <div class="signature">
+          <strong>Администратор сервиса</strong>
+          <p>${document.administratorName ? administratorName : "Ф.И.О.: __________________________"}</p>
+          <p class="signature-line"></p>
+          <p class="signature-caption">Подпись</p>
+        </div>
+        <div class="signature">
+          <strong>Клиент</strong>
+          <p>${escapeHtml(document.customerName)}</p>
+          <p class="signature-line"></p>
+          <p class="signature-caption">Подпись</p>
+        </div>
+      </section>
       <footer>Внутренний документ сервиса. Не является фискальным кассовым чеком; если по расчёту требуется кассовый чек, он выдаётся отдельно.</footer>
     </main>
   </body>
 </html>`;
 };
 
-export const printRepairReceipt = (order: RepairReceiptOrderDetails, receipt: RepairReceipt) => {
+export const printRepairReceipt = (
+  order: RepairReceiptOrderDetails,
+  receipt: RepairReceipt,
+  context: RepairReceiptContext = {},
+) => {
   const printWindow = window.open("", "_blank");
   if (!printWindow) {
     throw new Error("Разрешите открытие окна печати в браузере.");
@@ -131,7 +161,7 @@ export const printRepairReceipt = (order: RepairReceiptOrderDetails, receipt: Re
 
   printWindow.addEventListener("load", schedulePrint, { once: true });
   printWindow.document.open();
-  printWindow.document.write(buildRepairReceiptPrintHtml(order, receipt));
+  printWindow.document.write(buildRepairReceiptPrintHtml(order, receipt, context));
   printWindow.document.close();
   if (printWindow.document.readyState === "complete") schedulePrint();
 };

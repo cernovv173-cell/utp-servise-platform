@@ -18,6 +18,7 @@ import {
   type ReceiptDraft,
   type RepairReceipt,
   createRepairReceipt,
+  getCompany,
   getOrders,
   markReceiptPaid,
   requestBonusRedemption,
@@ -33,6 +34,10 @@ const ChecksPage = () => {
     queryKey: ["orders", token],
     queryFn: ({ signal }) => getOrders(token!, signal),
     enabled: Boolean(token),
+  });
+  const companyQuery = useQuery({
+    queryKey: ["company"],
+    queryFn: ({ signal }) => getCompany(signal),
   });
   const issue = useMutation({
     mutationFn: ({ orderId, draft }: { orderId: string; draft: ReceiptDraft }) =>
@@ -81,6 +86,10 @@ const ChecksPage = () => {
             .reduce((sum, item) => sum + item.quantity * item.unitPriceRub, 0);
           const maximumServiceDiscount = Math.floor(serviceTotal * 0.3);
           const receipt = order.receipt;
+          const receiptContext = {
+            company: companyQuery.data?.company,
+            administratorName: user?.role === "ADMIN" ? user.displayName : null,
+          };
           return (
             <SectionCard key={order.id} className="print:break-inside-avoid">
               <div className="flex flex-wrap items-start justify-between gap-4">
@@ -96,7 +105,7 @@ const ChecksPage = () => {
                   <button
                     onClick={() => {
                       try {
-                        printRepairReceipt(order, receipt);
+                        printRepairReceipt(order, receipt, receiptContext);
                       } catch (error) {
                         toast.error(
                           error instanceof Error
@@ -136,7 +145,9 @@ const ChecksPage = () => {
                   <span>{total.toLocaleString("ru-RU")} ₽</span>
                 </div>
               </div>
-              {receipt && <RepairReceiptDocument order={order} receipt={receipt} />}
+              {receipt && (
+                <RepairReceiptDocument order={order} receipt={receipt} context={receiptContext} />
+              )}
               {canManageOrder &&
                 order.status === "COMPLETED" &&
                 order.receipt?.paymentStatus !== "PAID" && (

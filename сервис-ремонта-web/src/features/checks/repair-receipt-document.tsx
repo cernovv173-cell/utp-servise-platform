@@ -1,6 +1,7 @@
 import { ChevronDown } from "lucide-react";
 
 import {
+  type RepairReceiptContext,
   formatRepairReceiptRubles,
   getRepairReceiptDocumentModel,
 } from "@/features/checks/repair-receipt-document-model";
@@ -10,11 +11,13 @@ import type { RepairOrder, RepairReceipt } from "@/lib/api";
 export const RepairReceiptDocument = ({
   order,
   receipt,
+  context,
 }: {
   order: RepairOrder;
   receipt: RepairReceipt;
+  context?: RepairReceiptContext;
 }) => {
-  const document = getRepairReceiptDocumentModel(order, receipt);
+  const document = getRepairReceiptDocumentModel(order, receipt, context);
 
   return (
     <details className="group mt-4 overflow-hidden rounded-xl border border-slate-200 bg-white text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100">
@@ -48,7 +51,7 @@ export const RepairReceiptDocument = ({
         <header className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-3 dark:border-slate-700">
           <div>
             <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">
-              ЕНОТ СЕРВИС · внутренний документ
+              {document.serviceName} · внутренний документ
             </p>
             <h3 className="mt-1 text-base font-semibold">{document.documentTitle}</h3>
           </div>
@@ -73,6 +76,20 @@ export const RepairReceiptDocument = ({
             {document.customerPhone && (
               <dd className="text-slate-600 dark:text-slate-300">{document.customerPhone}</dd>
             )}
+          </div>
+          <div>
+            <dt className="text-xs text-slate-500 dark:text-slate-400">
+              Адрес клиента / место ремонта
+            </dt>
+            <dd className="mt-0.5 font-medium">{document.customerAddress}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-slate-500 dark:text-slate-400">Адрес сервиса</dt>
+            <dd className="mt-0.5 font-medium">{document.serviceAddress}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-slate-500 dark:text-slate-400">Мастер</dt>
+            <dd className="mt-0.5 font-medium">{document.technicianName}</dd>
           </div>
           <div className="sm:col-span-2">
             <dt className="text-xs text-slate-500 dark:text-slate-400">Устройство</dt>
@@ -168,9 +185,29 @@ export const RepairReceiptDocument = ({
           )}
         </div>
 
+        <section
+          aria-label="Подписи администратора и клиента"
+          className="mt-4 grid gap-4 border-t border-slate-100 pt-4 text-sm sm:grid-cols-2 dark:border-slate-800"
+        >
+          <div>
+            <p className="font-medium">Администратор сервиса</p>
+            <p className="mt-2 min-h-6">
+              {document.administratorName || "Ф.И.О.: ______________________________"}
+            </p>
+            <p className="mt-2 h-6 border-b border-slate-400" aria-hidden="true" />
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Подпись</p>
+          </div>
+          <div>
+            <p className="font-medium">Клиент: {document.customerName}</p>
+            <p className="mt-2 h-6" aria-hidden="true" />
+            <p className="mt-2 h-6 border-b border-slate-400" aria-hidden="true" />
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Подпись</p>
+          </div>
+        </section>
+
         <p className="mt-4 border-t border-slate-100 pt-3 text-xs leading-5 text-slate-500 dark:border-slate-800 dark:text-slate-400">
           Внутренний документ сервиса. Не является фискальным кассовым чеком; если по расчёту
-          требуется кассовый чек, он выдаётся отдельно.
+          требуется кассовый чек, он выдаётся отдельно. Подписи на распечатке ставятся вручную.
         </p>
       </article>
     </details>

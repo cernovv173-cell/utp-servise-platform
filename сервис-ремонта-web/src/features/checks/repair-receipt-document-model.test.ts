@@ -10,7 +10,24 @@ const order = {
   deviceType: "LAPTOP",
   deviceBrand: "Lenovo",
   deviceModel: "ThinkPad",
-} satisfies Pick<RepairOrder, "serviceNumber" | "deviceType" | "deviceBrand" | "deviceModel">;
+  address: "г. Пушкино, ул. Лесная, д. 12, кв. 8",
+  repairLocation: "CUSTOMER_ADDRESS",
+  assignedTechnician: {
+    id: "technician-1",
+    displayName: "Сергей Мастер",
+    phoneNumber: null,
+    avatarObjectId: null,
+  },
+} satisfies Pick<
+  RepairOrder,
+  | "serviceNumber"
+  | "deviceType"
+  | "deviceBrand"
+  | "deviceModel"
+  | "address"
+  | "repairLocation"
+  | "assignedTechnician"
+>;
 
 const makeReceipt = (overrides: Partial<RepairReceipt> = {}): RepairReceipt => ({
   id: "receipt-1",
@@ -45,6 +62,8 @@ describe("repair receipt document", () => {
       paymentMethodLabel: null,
       paidAtLabel: null,
       deviceDescription: "Ноутбук · Lenovo · ThinkPad",
+      customerAddress: "г. Пушкино, ул. Лесная, д. 12, кв. 8",
+      technicianName: "Сергей Мастер",
     });
 
     const html = buildRepairReceiptPrintHtml(order, receipt);
@@ -90,5 +109,21 @@ describe("repair receipt document", () => {
     expect(html).toContain("&lt;img src=x onerror=alert(1)&gt;");
     expect(html).not.toContain("<script>alert");
     expect(html).not.toContain("<img src=x");
+  });
+
+  it("includes service, customer, technician, administrator, and signature details in print", () => {
+    const receipt = makeReceipt();
+    const html = buildRepairReceiptPrintHtml(order, receipt, {
+      company: { name: "ЕНОТ СЕРВИС", address: "г. Пушкино, ул. Сервисная, д. 4" },
+      administratorName: "Владимир Администратор",
+    });
+
+    expect(html).toContain("Сергей Мастер");
+    expect(html).toContain("г. Пушкино, ул. Лесная, д. 12, кв. 8");
+    expect(html).toContain("г. Пушкино, ул. Сервисная, д. 4");
+    expect(html).toContain("Владимир Администратор");
+    expect(html).toContain("Администратор сервиса");
+    expect(html).toContain("Подпись");
+    expect(html).toContain("Анна Клиентова");
   });
 });
