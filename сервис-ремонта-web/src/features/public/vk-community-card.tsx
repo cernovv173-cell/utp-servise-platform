@@ -1,0 +1,38 @@
+import { ArrowUpRight } from "lucide-react";
+
+import { BrandLogo } from "@/components/brand-logo";
+
+const VK_COMMUNITY_URL = "https://vk.ru/remont_pk_puhkino";
+
+export const VkCommunityCard = () => (
+  <section className="mx-auto max-w-7xl px-4 py-5 md:px-8" aria-labelledby="vk-community-title">
+    <div className="grid items-center gap-5 rounded-[2rem] border border-blue-200/80 bg-gradient-to-br from-white via-blue-50 to-cyan-50 p-5 shadow-sm sm:grid-cols-[auto_1fr_auto] sm:p-7 dark:border-[#405b9c]/45 dark:from-[#101a34] dark:via-[#111e3a] dark:to-[#0d2b43]">
+      <div className="relative">
+        <BrandLogo className="size-16 rounded-2xl border border-white/80 shadow-lg dark:border-[#304373]" />
+        <span className="absolute -right-2 -bottom-2 rounded-lg border-2 border-white bg-[#0077ff] px-1.5 py-0.5 text-[10px] font-extrabold tracking-wide text-white dark:border-[#101a34]">
+          VK
+        </span>
+      </div>
+      <div>
+        <p className="text-xs font-bold tracking-[0.18em] text-blue-700 uppercase dark:text-cyan-300">
+          ЕНОТ СЕРВИС · ВКонтакте
+        </p>
+        <h2 id="vk-community-title" className="mt-1 text-xl font-semibold tracking-tight">
+          Новости и жизнь сервиса
+        </h2>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300">
+          Загляните в наше сообщество: там публикуются новости сервиса и объявления.
+        </p>
+      </div>
+      <a
+        href={VK_COMMUNITY_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="Открыть сообщество ЕНОТ СЕРВИС во ВКонтакте в новой вкладке"
+        className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#0077ff] px-5 font-semibold text-white shadow-sm transition hover:bg-[#0065db] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0077ff]"
+      >
+        Читать в VK <ArrowUpRight size={17} aria-hidden="true" />
+      </a>
+    </div>
+  </section>
+);
