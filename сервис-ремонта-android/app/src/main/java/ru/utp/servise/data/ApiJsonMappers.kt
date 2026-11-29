@@ -115,6 +115,12 @@ internal fun JSONObject.toOrder(): RepairOrder {
         deviceModel = nullableString("deviceModel"),
         deviceSerialNumber = nullableString("deviceSerialNumber"),
         preferredAt = nullableString("preferredAt"),
+        confirmedAppointmentAt = nullableString("confirmedAppointmentAt"),
+        pickupRequestedAt = nullableString("pickupRequestedAt"),
+        pickupConfirmedAt = nullableString("pickupConfirmedAt"),
+        partsWaitDescription = nullableString("partsWaitDescription"),
+        partsExpectedAt = nullableString("partsExpectedAt"),
+        partsReceivedAt = nullableString("partsReceivedAt"),
         priority = optString("priority", "NORMAL"),
         repairLocation = nullableString("repairLocation"),
         visitScenarioVersion = optInt("visitScenarioVersion"),
@@ -791,6 +797,7 @@ fun String.statusLabel(): String = when (this) {
     "REQUESTED" -> "Новая"
     "ASSIGNED" -> "Назначен мастер"
     "IN_PROGRESS" -> "В ремонте"
+    "WAITING_FOR_PARTS" -> "Ожидает запчасть"
     "READY_FOR_PICKUP" -> "Готов к выдаче"
     "COMPLETED" -> "Завершена"
     "CANCELLED" -> "Отменена"

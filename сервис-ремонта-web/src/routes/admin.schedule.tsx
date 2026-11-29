@@ -16,6 +16,7 @@ const statusNames: Record<string, string> = {
   REQUESTED: "Новая",
   ASSIGNED: "Назначен мастер",
   IN_PROGRESS: "В ремонте",
+  WAITING_FOR_PARTS: "Ожидает запчасть",
   READY_FOR_PICKUP: "Готова к выдаче",
 };
 

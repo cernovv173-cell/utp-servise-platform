@@ -51,7 +51,9 @@ import {
   createOrderBody,
   createRepairOrderWithinTransaction,
 } from "./repair-order-intake.js";
+import { createRepairOrderLogisticsRouter } from "./repair-order-logistics.routes.js";
 import { createRepairOrderReleaseRouter } from "./repair-order-release.routes.js";
+import { getRepairReadyReminderAt } from "./repair-ready-reminder-worker.js";
 import { createRepairReviewRequestRouter } from "./repair-review-request.routes.js";
 import { createRepairTechnicianCompletionRouter } from "./repair-technician-completion.routes.js";
 import {
@@ -1766,6 +1768,10 @@ export const createOrdersRouter = (database: DatabaseClient): Router => {
             "Заявка уже изменилась. Обновите список и повторите действие.",
           );
         if (status === "CANCELLED") {
+          await transaction.repairReadyReminder.updateMany({
+            where: { orderId, status: "PENDING" },
+            data: { status: "CANCELLED", lockedUntil: null },
+          });
           const reservedParts = await transaction.repairOrderItem.findMany({
             where: {
               orderId,
@@ -1793,6 +1799,20 @@ export const createOrdersRouter = (database: DatabaseClient): Router => {
           },
         });
         if (status === "READY_FOR_PICKUP") {
+          const scheduledAt = getRepairReadyReminderAt(new Date());
+          await transaction.repairReadyReminder.upsert({
+            where: { orderId },
+            create: { orderId, scheduledAt },
+            update: {
+              status: "PENDING",
+              scheduledAt,
+              nextAttemptAt: scheduledAt,
+              sentAt: null,
+              lockedUntil: null,
+              attemptCount: 0,
+              lastError: null,
+            },
+          });
           await scheduleTelegramRepairNotification(transaction, {
             orderId,
             userId: current.customerId,
@@ -2318,6 +2338,7 @@ export const createOrdersRouter = (database: DatabaseClient): Router => {
   );
 
   router.use(createRepairOrderReleaseRouter(database));
+  router.use(createRepairOrderLogisticsRouter(database));
   router.use(createRepairArrivalEtaRouter(database));
   router.use(createRepairVisitRouter(database));
   router.use(createRepairTechnicianCompletionRouter(database));

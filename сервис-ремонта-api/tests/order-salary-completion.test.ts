@@ -119,6 +119,7 @@ test("assigned technician releases the order and verifies payment, warranty, and
   };
   const loyaltyEntries: Array<Record<string, unknown>> = [];
   const customerBalance = 1_000;
+  const readyReminderUpdates: Array<Record<string, unknown>> = [];
   let recordedEvent: Record<string, unknown> | undefined;
   let recordedWarranty: Record<string, unknown> | undefined;
   let recordedSalary: Record<string, unknown> | undefined;
@@ -140,6 +141,18 @@ test("assigned technician releases the order and verifies payment, warranty, and
       }),
     },
     repairOrderIntake: { findUnique: async () => intake },
+    repairReadyReminder: {
+      updateMany: async ({
+        where,
+        data,
+      }: {
+        where: Record<string, unknown>;
+        data: Record<string, unknown>;
+      }) => {
+        readyReminderUpdates.push({ where, data });
+        return { count: 1 };
+      },
+    },
     repairOrderFollowUp: {
       create: async ({ data }: { data: Record<string, unknown> }) => {
         followUps.push(data);
@@ -313,6 +326,12 @@ test("assigned technician releases the order and verifies payment, warranty, and
   assert.equal(recordedSalary?.salaryRub, 720);
   assert.equal(recordedSalary?.ratePercent, 60);
   assert.equal(followUps.length, 1);
+  assert.deepEqual(readyReminderUpdates, [
+    {
+      where: { orderId, status: "PENDING" },
+      data: { status: "CANCELLED", lockedUntil: null },
+    },
+  ]);
   assert.equal(followUps[0]?.orderId, orderId);
   assert.ok(followUps[0]?.scheduledAt instanceof Date);
   assert.equal(followUps[0]?.scheduledAt, followUps[0]?.nextAttemptAt);

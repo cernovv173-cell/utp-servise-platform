@@ -412,6 +412,10 @@ export const createRepairOrderReleaseRouter = (
             "Заявка уже изменилась. Обновите список.",
           );
         }
+        await transaction.repairReadyReminder.updateMany({
+          where: { orderId, status: "PENDING" },
+          data: { status: "CANCELLED", lockedUntil: null },
+        });
         await transaction.repairStatusEvent.create({
           data: {
             orderId,

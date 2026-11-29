@@ -1088,6 +1088,40 @@ object ApiClient {
             .put("warrantyCardIssued", checklist.warrantyCardIssued ?: JSONObject.NULL)),
     )
 
+    fun setRepairPartsWait(
+        token: String,
+        orderId: String,
+        description: String,
+        expectedAt: String?,
+    ): RepairOrder = request(
+        "POST", "/orders/$orderId/parts-wait", token,
+        JSONObject().put("description", description.trim())
+            .put("expectedAt", expectedAt ?: JSONObject.NULL),
+    ).getJSONObject("order").toOrder()
+
+    fun markRepairPartsReceived(token: String, orderId: String): RepairOrder = request(
+        "POST", "/orders/$orderId/parts-received", token, JSONObject(),
+    ).getJSONObject("order").toOrder()
+
+    fun requestRepairPickupAppointment(
+        token: String,
+        orderId: String,
+        requestedAt: String,
+    ): RepairOrder = request(
+        "POST", "/orders/$orderId/pickup-appointment", token,
+        JSONObject().put("requestedAt", requestedAt),
+    ).getJSONObject("order").toOrder()
+
+    fun saveRepairAppointment(
+        token: String,
+        orderId: String,
+        kind: String,
+        appointmentAt: String,
+    ): RepairOrder = request(
+        "PATCH", "/orders/$orderId/appointment", token,
+        JSONObject().put("kind", kind).put("appointmentAt", appointmentAt),
+    ).getJSONObject("order").toOrder()
+
     fun repairOrderReleaseSummary(token: String, orderId: String): RepairOrderReleaseSummary = request(
         "GET", "/orders/$orderId/release-summary", token,
     ).toRepairOrderReleaseSummary()

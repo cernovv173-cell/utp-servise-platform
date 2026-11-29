@@ -52,8 +52,16 @@ enum RepairStatus {
   REQUESTED
   ASSIGNED
   IN_PROGRESS
+  WAITING_FOR_PARTS
   READY_FOR_PICKUP
   COMPLETED
+  CANCELLED
+}
+
+enum RepairReadyReminderStatus {
+  PENDING
+  SENT
+  FAILED
   CANCELLED
 }
 
@@ -460,7 +468,13 @@ model RepairOrder {
   additionalPhone                String?                        @map("additional_phone") @db.VarChar(32)
   additionalInfo                 String?                        @map("additional_info") @db.VarChar(500)
   preferredAt                    DateTime?                      @map("preferred_at") @db.Timestamptz(3)
+  confirmedAppointmentAt         DateTime?                      @map("confirmed_appointment_at") @db.Timestamptz(3)
+  pickupRequestedAt              DateTime?                      @map("pickup_requested_at") @db.Timestamptz(3)
+  pickupConfirmedAt              DateTime?                      @map("pickup_confirmed_at") @db.Timestamptz(3)
   technicianArrivalEtaAt         DateTime?                      @map("technician_arrival_eta_at") @db.Timestamptz(3)
+  partsWaitDescription           String?                        @map("parts_wait_description") @db.VarChar(500)
+  partsExpectedAt                DateTime?                      @map("parts_expected_at") @db.Timestamptz(3)
+  partsReceivedAt                DateTime?                      @map("parts_received_at") @db.Timestamptz(3)
   completionChecklist            Json?                          @map("completion_checklist")
   completionChecklistUpdatedAt   DateTime?                      @map("completion_checklist_updated_at") @db.Timestamptz(3)
   completionChecklistUpdatedById String?                        @map("completion_checklist_updated_by_id") @db.Uuid
@@ -504,6 +518,7 @@ model RepairOrder {
   telegramNotifications          TelegramNotificationDelivery[]
   maxNotifications               MaxNotificationDelivery[]
   followUp                       RepairOrderFollowUp?
+  readyReminder                  RepairReadyReminder?
 
   @@index([customerId, createdAt])
   @@index([assignedTechnicianId, status, updatedAt])
@@ -533,6 +548,23 @@ model RepairOrderFollowUp {
 
   @@index([status, nextAttemptAt, lockedUntil])
   @@map("repair_order_follow_ups")
+}
+
+model RepairReadyReminder {
+  id            String                    @id @default(uuid()) @db.Uuid
+  orderId       String                    @unique @map("order_id") @db.Uuid
+  status        RepairReadyReminderStatus @default(PENDING)
+  scheduledAt   DateTime                  @map("scheduled_at") @db.Timestamptz(3)
+  attemptCount  Int                       @default(0) @map("attempt_count")
+  nextAttemptAt DateTime                  @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
+  lockedUntil   DateTime?                 @map("locked_until") @db.Timestamptz(3)
+  sentAt        DateTime?                 @map("sent_at") @db.Timestamptz(3)
+  lastError     String?                   @map("last_error") @db.VarChar(500)
+  createdAt     DateTime                  @default(now()) @map("created_at") @db.Timestamptz(3)
+  order         RepairOrder               @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([status, scheduledAt, nextAttemptAt, lockedUntil])
+  @@map("repair_ready_reminders")
 }
 
 model CustomerDevice {

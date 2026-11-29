@@ -327,6 +327,7 @@ private fun String.repairStatusLabel(): String = when (this) {
     "REQUESTED" -> "Принята"
     "ASSIGNED" -> "Мастер назначен"
     "IN_PROGRESS" -> "В работе"
+    "WAITING_FOR_PARTS" -> "Ожидает запчасть"
     "READY_FOR_PICKUP" -> "Готова к выдаче"
     "COMPLETED" -> "Завершена"
     "CANCELLED" -> "Отменена"

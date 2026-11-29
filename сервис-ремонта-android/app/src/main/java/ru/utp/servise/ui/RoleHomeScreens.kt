@@ -218,7 +218,7 @@ internal fun administratorDashboardSummary(orders: List<RepairOrder>): Administr
     return AdministratorDashboardSummary(
         actionRequiredCount = ordersRequiringAction.size,
         newRequestCount = activeOrders.count { it.status == "REQUESTED" },
-        activeRepairCount = activeOrders.count { it.status == "ASSIGNED" || it.status == "IN_PROGRESS" },
+        activeRepairCount = activeOrders.count { it.status in listOf("ASSIGNED", "IN_PROGRESS", "WAITING_FOR_PARTS") },
         readyForPickupCount = activeOrders.count { it.status == "READY_FOR_PICKUP" },
         urgentCount = activeOrders.count { it.priority == "URGENT" },
         nextActionOrder = prioritizeRepairOrders(ordersRequiringAction, "ADMIN").firstOrNull(),

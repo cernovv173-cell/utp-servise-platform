@@ -28,6 +28,7 @@ import { RepairOrderDisclosureSummary } from "@/features/orders/repair-order-dis
 import { RepairOrderInformation } from "@/features/orders/repair-order-information";
 import { RepairOrderIntakeNotice } from "@/features/orders/repair-order-intake-notice";
 import { RepairOrderListTabs } from "@/features/orders/repair-order-list-tabs";
+import { RepairOrderLogistics } from "@/features/orders/repair-order-logistics";
 import { RepairOrderReleaseButton } from "@/features/orders/repair-order-release-button";
 import { RepairRequestForm } from "@/features/orders/repair-request-form";
 import { RepairReviewRequestButton } from "@/features/orders/repair-review-request-button";
@@ -54,6 +55,7 @@ const statusLabels: Record<string, string> = {
   REQUESTED: "Новая",
   ASSIGNED: "Назначен мастер",
   IN_PROGRESS: "В ремонте",
+  WAITING_FOR_PARTS: "Ожидает запчасть",
   READY_FOR_PICKUP: "Готова к выдаче",
   COMPLETED: "Завершена",
   CANCELLED: "Отменена",
@@ -379,6 +381,23 @@ const OrdersPage = () => {
                   </Link>
                 </div>
                 <RepairDeadlineHistory order={order} />
+                {token && user && (
+                  <RepairOrderLogistics
+                    order={order}
+                    token={token}
+                    isCustomer={user.role === "CUSTOMER"}
+                    canManage={
+                      hasPermission(user, "repairs") &&
+                      (user.role === "ADMIN" || order.assignedTechnicianId === user.id)
+                    }
+                    onRefresh={() =>
+                      Promise.all([
+                        queryClient.invalidateQueries({ queryKey: ["orders", token] }),
+                        queryClient.invalidateQueries({ queryKey: ["order-search", token] }),
+                      ])
+                    }
+                  />
+                )}
                 {token &&
                   hasPermission(user, "repairs") &&
                   order.assignedTechnicianId === user.id &&

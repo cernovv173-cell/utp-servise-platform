@@ -62,6 +62,7 @@ fun RepairOrdersScreen(
     headerContent: (@Composable () -> Unit)? = null,
     currentUserId: String = "",
     isAdminAssistant: Boolean = false,
+    permissions: List<String> = emptyList(),
 ) {
     var searchText by remember { mutableStateOf("") }
     var searchResults by remember { mutableStateOf<List<RepairOrder>?>(null) }
@@ -187,7 +188,7 @@ fun RepairOrdersScreen(
         items(displayedOrders, key = { it.id }) { order ->
             RepairOrderCard(
                 order, role, token, currentUserId, technicians, catalogItems, runAction,
-                onChat, onReview, isAdminAssistant,
+                refresh, onChat, onReview, isAdminAssistant, permissions,
             )
         }
     }

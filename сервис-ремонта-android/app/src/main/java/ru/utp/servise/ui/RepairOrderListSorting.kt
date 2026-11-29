@@ -14,6 +14,7 @@ private fun attentionRank(order: RepairOrder, role: String): Int = when (role) {
     "CUSTOMER" -> when (order.status) {
         "READY_FOR_PICKUP" -> 0
         "IN_PROGRESS" -> 1
+        "WAITING_FOR_PARTS" -> 2
         "ASSIGNED" -> 2
         "REQUESTED" -> 3
         else -> 4
@@ -22,6 +23,7 @@ private fun attentionRank(order: RepairOrder, role: String): Int = when (role) {
     "TECHNICIAN" -> when (order.status) {
         "ASSIGNED" -> 0
         "IN_PROGRESS" -> 1
+        "WAITING_FOR_PARTS" -> 2
         "READY_FOR_PICKUP" -> 2
         else -> 3
     }
@@ -33,6 +35,7 @@ private fun attentionRank(order: RepairOrder, role: String): Int = when (role) {
         order.status == "READY_FOR_PICKUP" -> 2
         order.status == "ASSIGNED" -> 3
         order.status == "IN_PROGRESS" -> 4
+        order.status == "WAITING_FOR_PARTS" -> 4
         else -> 5
     }
 

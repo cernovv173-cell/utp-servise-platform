@@ -67,9 +67,11 @@ internal fun RepairOrderCard(
     technicians: List<StaffMember>,
     catalogItems: List<CatalogItem>,
     runAction: RunAction,
+    refresh: () -> Unit,
     onChat: (String) -> Unit,
     onReview: (String) -> Unit,
     isAdminAssistant: Boolean = false,
+    permissions: List<String> = emptyList(),
 ) {
     val context = LocalContext.current
     var showAssignment by remember { mutableStateOf(false) }
@@ -380,6 +382,16 @@ internal fun RepairOrderCard(
                 }
 
                 RepairReceiptPanel(order, role, currentUserId, token, runAction)
+                RepairOrderLogisticsSection(
+                    order,
+                    role,
+                    token,
+                    currentUserId,
+                    runAction,
+                    refresh,
+                    isAdminAssistant,
+                    permissions,
+                )
 
                 OutlinedButton(
                     onClick = { showPaperwork = true },

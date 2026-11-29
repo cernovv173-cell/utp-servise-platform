@@ -3,7 +3,8 @@ import type { RepairStatus, UserRole } from "../../generated/prisma/client.js";
 const transitions: Readonly<Record<RepairStatus, readonly RepairStatus[]>> = {
   REQUESTED: ["ASSIGNED", "CANCELLED"],
   ASSIGNED: ["IN_PROGRESS", "CANCELLED"],
-  IN_PROGRESS: ["READY_FOR_PICKUP", "CANCELLED"],
+  IN_PROGRESS: ["WAITING_FOR_PARTS", "READY_FOR_PICKUP", "CANCELLED"],
+  WAITING_FOR_PARTS: ["IN_PROGRESS", "CANCELLED"],
   READY_FOR_PICKUP: ["CANCELLED"],
   COMPLETED: [],
   CANCELLED: [],

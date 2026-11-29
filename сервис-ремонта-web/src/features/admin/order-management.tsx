@@ -20,6 +20,7 @@ import { RepairOrderChat } from "@/features/orders/repair-order-chat";
 import { RepairOrderDisclosureSummary } from "@/features/orders/repair-order-disclosure-summary";
 import { RepairOrderInformation } from "@/features/orders/repair-order-information";
 import { RepairOrderListTabs } from "@/features/orders/repair-order-list-tabs";
+import { RepairOrderLogistics } from "@/features/orders/repair-order-logistics";
 import { RepairWorkActPanel } from "@/features/orders/repair-work-act-panel";
 import { ServiceNumberBarcode } from "@/features/orders/service-number-barcode-view";
 
@@ -37,6 +38,7 @@ const statusLabels: Record<string, string> = {
   REQUESTED: "Новая",
   ASSIGNED: "Назначена",
   IN_PROGRESS: "В ремонте",
+  WAITING_FOR_PARTS: "Ожидает запчасть",
   READY_FOR_PICKUP: "Готова к выдаче",
   COMPLETED: "Завершена",
   CANCELLED: "Отменена",
@@ -206,6 +208,15 @@ export const OrderManagement = ({
                 )}
                 <ServiceNumberBarcode serviceNumber={order.serviceNumber} />
                 {token && <RepairOrderInformation order={order} token={token} />}
+                {token && (
+                  <RepairOrderLogistics
+                    order={order}
+                    token={token}
+                    isCustomer={false}
+                    canManage={hasPermission(user, "repairs")}
+                    onRefresh={refresh}
+                  />
+                )}
                 <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   {order.status === "REQUESTED" && (
                     <label className="grid gap-1 text-xs font-medium">

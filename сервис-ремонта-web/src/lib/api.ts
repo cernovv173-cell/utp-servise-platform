@@ -228,6 +228,12 @@ export type RepairOrder = {
   status: string;
   archivedAt: string | null;
   preferredAt: string | null;
+  confirmedAppointmentAt?: string | null;
+  pickupRequestedAt?: string | null;
+  pickupConfirmedAt?: string | null;
+  partsWaitDescription?: string | null;
+  partsExpectedAt?: string | null;
+  partsReceivedAt?: string | null;
   expectedCompletionAt: string | null;
   deadlineChanges?: RepairOrderDeadlineChange[];
   diagnosisCompletedAt?: string | null;
@@ -1383,6 +1389,54 @@ export const saveRepairDeliveryChecklist = (
     token,
     { method: "PUT", body: JSON.stringify({ checklist }) },
   );
+
+export const setRepairPartsWait = (
+  token: string,
+  orderId: string,
+  description: string,
+  expectedAt: string | null,
+) =>
+  apiRequest<{ order: Pick<RepairOrder, "id" | "status"> }>(
+    `/orders/${orderId}/parts-wait`,
+    token,
+    {
+      method: "POST",
+      body: JSON.stringify({ description, expectedAt }),
+    },
+  );
+
+export const markRepairPartsReceived = (token: string, orderId: string) =>
+  apiRequest<{ order: Pick<RepairOrder, "id" | "status"> }>(
+    `/orders/${orderId}/parts-received`,
+    token,
+    { method: "POST", body: JSON.stringify({}) },
+  );
+
+export const requestRepairPickupAppointment = (
+  token: string,
+  orderId: string,
+  requestedAt: string,
+) =>
+  apiRequest<{ order: Pick<RepairOrder, "id" | "status"> }>(
+    `/orders/${orderId}/pickup-appointment`,
+    token,
+    { method: "POST", body: JSON.stringify({ requestedAt }) },
+  );
+
+export const saveRepairAppointment = (
+  token: string,
+  orderId: string,
+  kind: "VISIT" | "PICKUP",
+  appointmentAt: string,
+) =>
+  apiRequest<{
+    order: Pick<RepairOrder, "id" | "status">;
+    appointmentAt: string;
+    changed: boolean;
+  }>(`/orders/${orderId}/appointment`, token, {
+    method: "PATCH",
+    body: JSON.stringify({ kind, appointmentAt }),
+  });
 
 export const saveRepairWorkAct = (
   token: string,

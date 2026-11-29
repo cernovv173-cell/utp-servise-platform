@@ -28,6 +28,7 @@ const statusLabels: Record<string, string> = {
   REQUESTED: "Заявка принята",
   ASSIGNED: "Мастер назначен",
   IN_PROGRESS: "В ремонте",
+  WAITING_FOR_PARTS: "Ожидает запчасть",
   READY_FOR_PICKUP: "Готово к выдаче",
   COMPLETED: "Ремонт завершён",
   CANCELLED: "Отменено",

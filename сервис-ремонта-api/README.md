@@ -139,6 +139,15 @@ requests. Administrators change that setting with `PUT /admin/company/order-inta
 When paused, the API rejects only customer `POST /orders` requests; existing orders and
 administrator-created orders remain available. Web and Android show the paused state to customers.
 
+During repair, an assigned technician with the repairs permission or an administrator can move an
+`IN_PROGRESS` order to `WAITING_FOR_PARTS`, save the part and expected arrival, and notify the
+customer. The same assigned technician or administrator marks the part received, which returns the
+order to `IN_PROGRESS` and notifies the customer. A customer's `preferredAt` remains a requested
+visit time until staff sets `confirmedAppointmentAt`; when a repair is ready, the customer can
+request `pickupRequestedAt` and staff can confirm or reschedule with `pickupConfirmedAt`. Ready
+orders schedule a one-time push reminder for 24 hours later; delivery or cancellation cancels any
+pending reminder. Warranty claims continue to create a new order linked to its source repair.
+
 ## Repair receipt bonus redemption
 
 For a completed repair with an unpaid receipt, the assigned technician can manage bonus redemption
@@ -350,6 +359,21 @@ to the customer when the date changes or is cleared; delivery depends on a regis
 and notification permission. Existing dates are preserved and are not presented as historical
 changes because their earlier values were not recorded. The `20261011195000_repair_deadline_history`
 migration adds the history table without rewriting existing orders.
+
+Repair logistics can be updated on an existing order without changing its receipt or work-act
+items. An assigned technician or authorized administrator can move an in-progress order to
+`WAITING_FOR_PARTS`, record the part and an optional expected date with
+`POST /orders/:orderId/parts-wait`, then return it to `IN_PROGRESS` with
+`POST /orders/:orderId/parts-received`; both changes notify the customer and create status history.
+Customers can request a pickup time for a ready order using
+`POST /orders/:orderId/pickup-appointment`. Authorized staff can confirm or reschedule a requested
+visit or pickup with `PATCH /orders/:orderId/appointment`; updates are recorded and sent to the
+customer. When an order becomes `READY_FOR_PICKUP`, a reminder is scheduled for 24 hours later.
+The production worker sends it once if the order is still ready and the customer account is active,
+retries transient push failures, and cancels it if the order is completed or cancelled. Delivery
+requires a registered device token and notification permission. The additive
+`20261129210000_repair_parts_appointments_and_ready_reminders` migration adds nullable order fields
+and the reminder queue without rewriting existing order data.
 
 Customers may save an optional gender and birth date with `PATCH /auth/profile`. On the customer's
 Moscow-calendar birthday, the production worker records one 250-point `EARN` entry in the normal
