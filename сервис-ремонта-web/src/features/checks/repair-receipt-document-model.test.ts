@@ -1,0 +1,94 @@
+import { describe, expect, it } from "vitest";
+
+import { getRepairReceiptDocumentModel } from "@/features/checks/repair-receipt-document-model";
+import { buildRepairReceiptPrintHtml } from "@/features/checks/repair-receipt-print";
+
+import type { RepairOrder, RepairReceipt } from "@/lib/api";
+
+const order = {
+  serviceNumber: "SRV-2026-001",
+  deviceType: "LAPTOP",
+  deviceBrand: "Lenovo",
+  deviceModel: "ThinkPad",
+} satisfies Pick<RepairOrder, "serviceNumber" | "deviceType" | "deviceBrand" | "deviceModel">;
+
+const makeReceipt = (overrides: Partial<RepairReceipt> = {}): RepairReceipt => ({
+  id: "receipt-1",
+  receiptNumber: "DOC-SRV-2026-001",
+  serviceNumber: "SRV-2026-001",
+  customerName: "Анна Клиентова",
+  customerPhone: "+7 900 000-00-00",
+  issuedAt: "2026-11-29T08:00:00.000Z",
+  totalRub: 5_000,
+  bonusDiscountRub: 500,
+  paymentStatus: "PENDING",
+  paymentMethod: null,
+  paidAt: null,
+  itemsSnapshot: [
+    { name: "Диагностика", quantity: 1, unitPriceRub: 1_000, totalRub: 1_000 },
+    { name: "Замена батареи", quantity: 1, unitPriceRub: 4_000, totalRub: 4_000 },
+  ],
+  ...overrides,
+});
+
+describe("repair receipt document", () => {
+  it("labels an unpaid document as a preliminary calculation and separates bonus points", () => {
+    const receipt = makeReceipt();
+    const document = getRepairReceiptDocumentModel(order, receipt);
+
+    expect(document).toMatchObject({
+      documentTitle: "Предварительный расчёт",
+      amountLabel: "Предварительно к оплате",
+      amountRub: 4_500,
+      bonusLineLabel: "Предварительно учтено бонусами",
+      statusLabel: "Ожидает оплаты",
+      paymentMethodLabel: null,
+      paidAtLabel: null,
+      deviceDescription: "Ноутбук · Lenovo · ThinkPad",
+    });
+
+    const html = buildRepairReceiptPrintHtml(order, receipt);
+    expect(html).toContain("Предварительный расчёт");
+    expect(html).toContain("Оплата ещё не зарегистрирована.");
+    expect(html).not.toContain("Дата оплаты:");
+  });
+
+  it("uses only the saved payment time and method for a paid confirmation", () => {
+    const receipt = makeReceipt({
+      paymentStatus: "PAID",
+      paymentMethod: "CARD_TERMINAL",
+      paidAt: "2026-11-29T09:30:00.000Z",
+    });
+    const document = getRepairReceiptDocumentModel(order, receipt);
+
+    expect(document).toMatchObject({
+      documentTitle: "Подтверждение оплаты сервису",
+      amountLabel: "Фактически оплачено",
+      amountRub: 4_500,
+      bonusLineLabel: "Списано бонусных баллов",
+      statusLabel: "Оплачено",
+      paymentMethodLabel: "Карта через терминал",
+    });
+    expect(document.paidAtLabel).not.toBeNull();
+
+    const html = buildRepairReceiptPrintHtml(order, receipt);
+    expect(html).toContain("Подтверждение оплаты сервису");
+    expect(html).toContain("Дата оплаты:");
+    expect(html).toContain("Карта через терминал");
+  });
+
+  it("escapes customer-controlled text in the printable document", () => {
+    const receipt = makeReceipt({
+      customerName: "<script>alert('x')</script>",
+      itemsSnapshot: [
+        { name: "<img src=x onerror=alert(1)>", quantity: 1, unitPriceRub: 5_000, totalRub: 5_000 },
+      ],
+    });
+    const html = buildRepairReceiptPrintHtml(order, receipt);
+
+    expect(html).toContain("&lt;script&gt;");
+    expect(html).toContain("&lt;img src=x onerror=alert(1)&gt;");
+    expect(html).not.toContain("<script>alert");
+    expect(html).not.toContain("<img src=x");
+  });
+});

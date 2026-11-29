@@ -77,10 +77,12 @@ export const ReceiptDraftEditor = ({
 
   return (
     <section className="mt-4 rounded-xl border border-blue-100 bg-blue-50/60 p-4 dark:border-blue-900 dark:bg-blue-950/30 print:hidden">
-      <h3 className="font-semibold">{receiptExists ? "Изменить состав чека" : "Состав чека"}</h3>
+      <h3 className="font-semibold">
+        {receiptExists ? "Изменить состав расчёта" : "Состав расчёта"}
+      </h3>
       <p className="mt-1 text-xs text-slate-500">
-        Количество в чеке обновит заказ, бонусный расчёт и начисление за услуги. Оплаченный чек
-        изменить нельзя.
+        Количество в расчёте обновит заказ, бонусный расчёт и начисление за услуги. После оплаты
+        состав документа изменить нельзя.
       </p>
       <div className="mt-3 grid gap-2">
         {items.map((item) => (
@@ -186,7 +188,7 @@ export const ReceiptDraftEditor = ({
           onClick={submit}
           className="min-h-10 rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white disabled:opacity-50"
         >
-          {saving ? "Сохраняем…" : receiptExists ? "Обновить чек" : "Создать чек"}
+          {saving ? "Сохраняем…" : receiptExists ? "Обновить расчёт" : "Создать расчёт"}
         </button>
       </div>
     </section>

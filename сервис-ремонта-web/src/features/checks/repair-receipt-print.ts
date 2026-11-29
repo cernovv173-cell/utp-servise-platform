@@ -1,0 +1,137 @@
+import {
+  type RepairReceiptOrderDetails,
+  formatRepairReceiptRubles,
+  getRepairReceiptDocumentModel,
+} from "@/features/checks/repair-receipt-document-model";
+
+import type { RepairReceipt } from "@/lib/api";
+
+const escapeHtml = (value: string | number | null | undefined) =>
+  String(value ?? "—").replace(
+    /[&<>"']/gu,
+    (character) =>
+      ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;",
+      })[character]!,
+  );
+
+export const buildRepairReceiptPrintHtml = (
+  order: RepairReceiptOrderDetails,
+  receipt: RepairReceipt,
+) => {
+  const document = getRepairReceiptDocumentModel(order, receipt);
+  const itemRows = document.items.length
+    ? document.items
+        .map(
+          (item) => `<article class="item">
+            <strong class="item-name">${escapeHtml(item.name)}</strong>
+            <div class="item-details">
+              <span>Количество: ${escapeHtml(item.quantity)}</span>
+              <span>Цена за единицу: ${escapeHtml(formatRepairReceiptRubles(item.unitPriceRub))}</span>
+              <strong>Сумма: ${escapeHtml(formatRepairReceiptRubles(item.totalRub))}</strong>
+            </div>
+          </article>`,
+        )
+        .join("")
+    : '<p class="empty">Позиции в документе отсутствуют.</p>';
+  const bonusLine =
+    document.bonusDiscountRub > 0
+      ? `<div class="total-line"><dt>${escapeHtml(document.bonusLineLabel)}</dt><dd>−${escapeHtml(formatRepairReceiptRubles(document.bonusDiscountRub))}</dd></div>`
+      : "";
+  const paymentDetails = document.isPaid
+    ? `<div class="payment-details">
+        <p><strong>Статус:</strong> ${escapeHtml(document.statusLabel)}</p>
+        <p><strong>Дата оплаты:</strong> ${escapeHtml(document.paidAtLabel ?? "не сохранена в системе")}</p>
+        <p><strong>Способ оплаты:</strong> ${escapeHtml(document.paymentMethodLabel ?? "не указан в системе")}</p>
+      </div>`
+    : `<p class="notice"><strong>Оплата ещё не зарегистрирована.</strong> Этот предварительный расчёт не подтверждает получение денежных средств.</p>`;
+
+  return `<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>${escapeHtml(document.documentTitle)} · ${escapeHtml(document.serviceNumber)}</title>
+    <style>
+      @page { margin: 6mm; }
+      * { box-sizing: border-box; }
+      body { margin: 0; color: #111; background: #fff; font: 12px/1.45 Arial, sans-serif; }
+      main { width: 100%; max-width: 180mm; margin: 0 auto; }
+      .brand { margin: 0 0 3px; color: #444; font-size: 9px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+      h1 { margin: 0; font-size: 18px; line-height: 1.2; }
+      .document-number { margin: 5px 0 0; font-size: 11px; }
+      header { padding-bottom: 10px; border-bottom: 2px solid #222; }
+      .meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 12px; margin: 12px 0; }
+      .meta p, .payment-details p { margin: 0; overflow-wrap: anywhere; }
+      .meta-label { display: block; color: #555; font-size: 9px; }
+      h2 { margin: 14px 0 4px; font-size: 12px; }
+      .item { padding: 7px 0; border-bottom: 1px dashed #aaa; break-inside: avoid; }
+      .item-name { display: block; overflow-wrap: anywhere; }
+      .item-details { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 3px 10px; margin-top: 3px; font-size: 10px; }
+      .empty { margin: 8px 0; color: #555; }
+      .totals { margin: 10px 0 0 auto; max-width: 100%; }
+      .total-line { display: flex; justify-content: space-between; gap: 10px; margin: 4px 0; }
+      .total-line dt, .total-line dd { margin: 0; }
+      .total-final { padding-top: 7px; border-top: 1px solid #222; font-size: 15px; font-weight: 700; }
+      .payment-details, .notice { margin-top: 12px; padding-top: 8px; border-top: 1px solid #bbb; }
+      .payment-details p + p { margin-top: 3px; }
+      .notice { padding: 8px; background: #f1f1f1; }
+      footer { margin-top: 14px; padding-top: 8px; border-top: 1px solid #bbb; color: #444; font-size: 9px; }
+      @media print { main { max-width: none; } }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <p class="brand">ЕНОТ СЕРВИС · внутренний документ</p>
+        <h1>${escapeHtml(document.documentTitle)}</h1>
+        <p class="document-number">№ документа: <strong>${escapeHtml(document.documentNumber)}</strong></p>
+      </header>
+      <section class="meta" aria-label="Сведения о заказе">
+        <p><span class="meta-label">Сервисный номер</span><strong>${escapeHtml(document.serviceNumber)}</strong></p>
+        <p><span class="meta-label">Документ сформирован</span>${escapeHtml(document.issuedAtLabel)}</p>
+        <p><span class="meta-label">Клиент</span>${escapeHtml(document.customerName)}${document.customerPhone ? `<br>${escapeHtml(document.customerPhone)}` : ""}</p>
+        <p><span class="meta-label">Устройство</span>${escapeHtml(document.deviceDescription)}</p>
+      </section>
+      <section aria-label="Позиции расчёта">
+        <h2>Работы и материалы</h2>
+        ${itemRows}
+      </section>
+      <dl class="totals">
+        <div class="total-line"><dt>Стоимость по позициям</dt><dd>${escapeHtml(formatRepairReceiptRubles(document.totalRub))}</dd></div>
+        ${bonusLine}
+        <div class="total-line total-final"><dt>${escapeHtml(document.amountLabel)}</dt><dd>${escapeHtml(formatRepairReceiptRubles(document.amountRub))}</dd></div>
+      </dl>
+      ${paymentDetails}
+      <footer>Внутренний документ сервиса. Не является фискальным кассовым чеком; если по расчёту требуется кассовый чек, он выдаётся отдельно.</footer>
+    </main>
+  </body>
+</html>`;
+};
+
+export const printRepairReceipt = (order: RepairReceiptOrderDetails, receipt: RepairReceipt) => {
+  const printWindow = window.open("", "_blank");
+  if (!printWindow) {
+    throw new Error("Разрешите открытие окна печати в браузере.");
+  }
+
+  printWindow.opener = null;
+  let printScheduled = false;
+  const schedulePrint = () => {
+    if (printScheduled || printWindow.closed) return;
+    printScheduled = true;
+    window.setTimeout(() => {
+      if (!printWindow.closed) printWindow.print();
+    }, 150);
+  };
+
+  printWindow.addEventListener("load", schedulePrint, { once: true });
+  printWindow.document.open();
+  printWindow.document.write(buildRepairReceiptPrintHtml(order, receipt));
+  printWindow.document.close();
+  if (printWindow.document.readyState === "complete") schedulePrint();
+};

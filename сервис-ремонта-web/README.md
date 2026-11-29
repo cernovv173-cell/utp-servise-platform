@@ -164,11 +164,15 @@ three photos, and permanently delete it after confirmation. Deletion is refused 
 made-to-order request is open or a shop order is pending or confirmed; completed order history remains.
 Ordinary product galleries are limited to three photos as well.
 
-On `/checks`, administrators manage each completed order's receipt separately in the shared list:
-they can adjust its service and spare-part quantities, add one manual service or product line, and
-save or revise an unpaid receipt. The server synchronizes those changes with the order, bonus
-discount and service-pay calculation. Paid receipts remain read-only. Each saved receipt has its own
-print action, which prints that order's receipt rather than the whole list.
+On `/checks`, administrators manage the internal calculation for each completed repair: they can
+adjust service and spare-part quantities, add a manual service or product line, and revise the
+calculation before payment. The server synchronizes those changes with the order, bonus discount and
+service-pay calculation; paid records remain read-only. Printing opens a separate document for the
+selected order, with item name, quantity, unit price and line total. A pending record prints as a
+preliminary calculation and explicitly says that payment has not been recorded. A paid record prints
+as an internal payment confirmation with the saved payment time and method. Bonus redemption is shown
+separately from money received. These application documents are not fiscal cash-register receipts;
+when fiscalization is required, the fiscal receipt must be issued separately.
 
 On `/crafts`, administrators assign an active technician and set the quoted price before completing
 a craft request. Completion creates a service number, a receipt snapshot, and a salary entry at the

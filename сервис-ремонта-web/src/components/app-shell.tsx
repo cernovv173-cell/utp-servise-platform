@@ -171,14 +171,11 @@ export const PageTitle = ({
 export const SectionCard = ({
   children,
   className = "",
-  dataPrintTarget,
 }: {
   children: ReactNode;
   className?: string;
-  dataPrintTarget?: "true" | "false";
 }) => (
   <section
-    data-print-target={dataPrintTarget}
     className={`app-card rounded-2xl border border-slate-200 bg-white/95 p-5 shadow-sm dark:border-[#405b9c]/40 dark:bg-[#0c142b]/90 dark:shadow-[0_12px_36px_rgba(0,0,0,0.2),inset_0_1px_0_rgba(189,209,255,0.04)] dark:backdrop-blur-xl ${className}`}
     style={undefined}
   >
