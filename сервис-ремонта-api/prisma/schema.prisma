@@ -125,6 +125,14 @@ enum RepairWorkActStatus {
 
 enum CustomerApprovalMethod {
   PHONE
+  CUSTOMER_PORTAL
+}
+
+enum RepairEstimateCallOutcome {
+  APPROVED
+  DECLINED
+  NO_ANSWER
+  CALLBACK_LATER
 }
 
 enum CraftOrderStatus {
@@ -414,82 +422,88 @@ model BirthdayBonusAward {
 }
 
 model RepairOrder {
-  id                          String                         @id @default(uuid()) @db.Uuid
-  serviceNumber               String                         @unique @map("service_number") @db.VarChar(32)
-  customerId                  String                         @map("customer_id") @db.Uuid
-  customerDeviceId            String?                        @map("customer_device_id") @db.Uuid
-  businessProfileId           String?                        @map("business_profile_id") @db.Uuid
-  warrantyOriginOrderId       String?                        @map("warranty_origin_order_id") @db.Uuid
-  assignedTechnicianId        String?                        @map("assigned_technician_id") @db.Uuid
-  deviceType                  String                         @map("device_type") @db.VarChar(120)
-  deviceBrand                 String?                        @map("device_brand") @db.VarChar(120)
-  deviceModel                 String?                        @map("device_model") @db.VarChar(160)
-  deviceSerialNumber          String?                        @map("device_serial_number") @db.VarChar(160)
-  problem                     String                         @db.VarChar(2000)
-  address                     String                         @db.VarChar(500)
-  repairLocation              RepairLocation?                @map("repair_location")
-  visitScenarioVersion        Int                            @default(0) @map("visit_scenario_version") @db.SmallInt
-  visitIsWithinCity           Boolean?                       @map("visit_is_within_city")
-  visitCustomerDistanceKm     Int?                           @map("visit_customer_distance_km")
-  visitVerifiedDistanceKm     Int?                           @map("visit_verified_distance_km")
-  visitDistanceVerifiedAt     DateTime?                      @map("visit_distance_verified_at") @db.Timestamptz(3)
-  visitDistanceVerifiedById   String?                        @map("visit_distance_verified_by_id") @db.Uuid
-  diagnosisFeeRub             Int                            @default(0) @map("diagnosis_fee_rub")
-  visitFeeRub                 Int                            @default(0) @map("visit_fee_rub")
-  visitPickupAgreedAt         DateTime?                      @map("visit_pickup_agreed_at") @db.Timestamptz(3)
-  visitPickupApprovalMethod   CustomerApprovalMethod?        @map("visit_pickup_approval_method")
-  technicianRepairCompletedAt DateTime?                      @map("technician_repair_completed_at") @db.Timestamptz(3)
-  onsiteRepairCompletedAt     DateTime?                      @map("onsite_repair_completed_at") @db.Timestamptz(3)
-  onsiteApprovalMethod        CustomerApprovalMethod?        @map("onsite_approval_method")
-  contactPhone                String?                        @map("contact_phone") @db.VarChar(32)
-  city                        String?                        @db.VarChar(120)
-  street                      String?                        @db.VarChar(180)
-  house                       String?                        @db.VarChar(30)
-  apartment                   String?                        @db.VarChar(30)
-  entrance                    String?                        @db.VarChar(30)
-  hasBarrier                  Boolean                        @default(false) @map("has_barrier")
-  floor                       String?                        @db.VarChar(20)
-  additionalPhone             String?                        @map("additional_phone") @db.VarChar(32)
-  additionalInfo              String?                        @map("additional_info") @db.VarChar(500)
-  preferredAt                 DateTime?                      @map("preferred_at") @db.Timestamptz(3)
-  technicianArrivalEtaAt      DateTime?                      @map("technician_arrival_eta_at") @db.Timestamptz(3)
-  expectedCompletionAt        DateTime?                      @map("expected_completion_at") @db.Timestamptz(3)
-  redeemBonuses               Boolean                        @default(false) @map("redeem_bonuses")
-  bonusDiscountRub            Int                            @default(0) @map("bonus_discount_rub")
-  workActRequired             Boolean                        @default(false) @map("work_act_required")
-  status                      RepairStatus                   @default(REQUESTED)
-  priority                    RepairOrderPriority            @default(NORMAL)
-  diagnosisCompletedAt        DateTime?                      @map("diagnosis_completed_at") @db.Timestamptz(3)
-  createdAt                   DateTime                       @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt                   DateTime                       @updatedAt @map("updated_at") @db.Timestamptz(3)
-  archivedAt                  DateTime?                      @map("archived_at") @db.Timestamptz(3)
-  reviewRequestedAt           DateTime?                      @map("review_requested_at") @db.Timestamptz(3)
-  reviewRequestedById         String?                        @map("review_requested_by_id") @db.Uuid
-  customer                    User                           @relation("CustomerOrders", fields: [customerId], references: [id], onDelete: Restrict)
-  customerDevice              CustomerDevice?                @relation(fields: [customerDeviceId], references: [id], onDelete: SetNull)
-  businessProfile             CustomerBusinessProfile?       @relation(fields: [businessProfileId], references: [id], onDelete: SetNull)
-  warrantyOriginOrder         RepairOrder?                   @relation("WarrantyClaims", fields: [warrantyOriginOrderId], references: [id], onDelete: SetNull)
-  warrantyClaims              RepairOrder[]                  @relation("WarrantyClaims")
-  assignedTechnician          User?                          @relation("AssignedOrders", fields: [assignedTechnicianId], references: [id], onDelete: SetNull)
-  reviewRequestedBy           User?                          @relation("RepairReviewRequestActor", fields: [reviewRequestedById], references: [id], onDelete: SetNull)
-  statusEvents                RepairStatusEvent[]
-  items                       RepairOrderItem[]
-  estimates                   RepairEstimate[]
-  workAct                     RepairWorkAct?
-  deadlineChanges             RepairOrderDeadlineChange[]
-  photos                      RepairOrderPhoto[]
-  intake                      RepairOrderIntake?
-  pickupCode                  RepairOrderPickupCode?
-  warranty                    RepairWarranty?
-  chat                        OrderChat?
-  review                      Review?
-  bonusTransactions           LoyaltyTransaction[]
-  referralReward              CustomerReferral?              @relation("ReferralRewardOrder")
-  receipt                     RepairReceipt?
-  salaryEntry                 TechnicianSalaryEntry?
-  telegramNotifications       TelegramNotificationDelivery[]
-  maxNotifications            MaxNotificationDelivery[]
-  followUp                    RepairOrderFollowUp?
+  id                             String                         @id @default(uuid()) @db.Uuid
+  serviceNumber                  String                         @unique @map("service_number") @db.VarChar(32)
+  customerId                     String                         @map("customer_id") @db.Uuid
+  customerDeviceId               String?                        @map("customer_device_id") @db.Uuid
+  businessProfileId              String?                        @map("business_profile_id") @db.Uuid
+  warrantyOriginOrderId          String?                        @map("warranty_origin_order_id") @db.Uuid
+  assignedTechnicianId           String?                        @map("assigned_technician_id") @db.Uuid
+  deviceType                     String                         @map("device_type") @db.VarChar(120)
+  deviceBrand                    String?                        @map("device_brand") @db.VarChar(120)
+  deviceModel                    String?                        @map("device_model") @db.VarChar(160)
+  deviceSerialNumber             String?                        @map("device_serial_number") @db.VarChar(160)
+  problem                        String                         @db.VarChar(2000)
+  address                        String                         @db.VarChar(500)
+  repairLocation                 RepairLocation?                @map("repair_location")
+  visitScenarioVersion           Int                            @default(0) @map("visit_scenario_version") @db.SmallInt
+  visitIsWithinCity              Boolean?                       @map("visit_is_within_city")
+  visitCustomerDistanceKm        Int?                           @map("visit_customer_distance_km")
+  visitVerifiedDistanceKm        Int?                           @map("visit_verified_distance_km")
+  visitDistanceVerifiedAt        DateTime?                      @map("visit_distance_verified_at") @db.Timestamptz(3)
+  visitDistanceVerifiedById      String?                        @map("visit_distance_verified_by_id") @db.Uuid
+  diagnosisFeeRub                Int                            @default(0) @map("diagnosis_fee_rub")
+  visitFeeRub                    Int                            @default(0) @map("visit_fee_rub")
+  visitPickupAgreedAt            DateTime?                      @map("visit_pickup_agreed_at") @db.Timestamptz(3)
+  visitPickupApprovalMethod      CustomerApprovalMethod?        @map("visit_pickup_approval_method")
+  technicianRepairCompletedAt    DateTime?                      @map("technician_repair_completed_at") @db.Timestamptz(3)
+  onsiteRepairCompletedAt        DateTime?                      @map("onsite_repair_completed_at") @db.Timestamptz(3)
+  onsiteApprovalMethod           CustomerApprovalMethod?        @map("onsite_approval_method")
+  contactPhone                   String?                        @map("contact_phone") @db.VarChar(32)
+  city                           String?                        @db.VarChar(120)
+  street                         String?                        @db.VarChar(180)
+  house                          String?                        @db.VarChar(30)
+  apartment                      String?                        @db.VarChar(30)
+  entrance                       String?                        @db.VarChar(30)
+  hasBarrier                     Boolean                        @default(false) @map("has_barrier")
+  floor                          String?                        @db.VarChar(20)
+  additionalPhone                String?                        @map("additional_phone") @db.VarChar(32)
+  additionalInfo                 String?                        @map("additional_info") @db.VarChar(500)
+  preferredAt                    DateTime?                      @map("preferred_at") @db.Timestamptz(3)
+  technicianArrivalEtaAt         DateTime?                      @map("technician_arrival_eta_at") @db.Timestamptz(3)
+  completionChecklist            Json?                          @map("completion_checklist")
+  completionChecklistUpdatedAt   DateTime?                      @map("completion_checklist_updated_at") @db.Timestamptz(3)
+  completionChecklistUpdatedById String?                        @map("completion_checklist_updated_by_id") @db.Uuid
+  deliveryChecklist              Json?                          @map("delivery_checklist")
+  deliveryChecklistUpdatedAt     DateTime?                      @map("delivery_checklist_updated_at") @db.Timestamptz(3)
+  deliveryChecklistUpdatedById   String?                        @map("delivery_checklist_updated_by_id") @db.Uuid
+  expectedCompletionAt           DateTime?                      @map("expected_completion_at") @db.Timestamptz(3)
+  redeemBonuses                  Boolean                        @default(false) @map("redeem_bonuses")
+  bonusDiscountRub               Int                            @default(0) @map("bonus_discount_rub")
+  workActRequired                Boolean                        @default(false) @map("work_act_required")
+  status                         RepairStatus                   @default(REQUESTED)
+  priority                       RepairOrderPriority            @default(NORMAL)
+  diagnosisCompletedAt           DateTime?                      @map("diagnosis_completed_at") @db.Timestamptz(3)
+  createdAt                      DateTime                       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                      DateTime                       @updatedAt @map("updated_at") @db.Timestamptz(3)
+  archivedAt                     DateTime?                      @map("archived_at") @db.Timestamptz(3)
+  reviewRequestedAt              DateTime?                      @map("review_requested_at") @db.Timestamptz(3)
+  reviewRequestedById            String?                        @map("review_requested_by_id") @db.Uuid
+  customer                       User                           @relation("CustomerOrders", fields: [customerId], references: [id], onDelete: Restrict)
+  customerDevice                 CustomerDevice?                @relation(fields: [customerDeviceId], references: [id], onDelete: SetNull)
+  businessProfile                CustomerBusinessProfile?       @relation(fields: [businessProfileId], references: [id], onDelete: SetNull)
+  warrantyOriginOrder            RepairOrder?                   @relation("WarrantyClaims", fields: [warrantyOriginOrderId], references: [id], onDelete: SetNull)
+  warrantyClaims                 RepairOrder[]                  @relation("WarrantyClaims")
+  assignedTechnician             User?                          @relation("AssignedOrders", fields: [assignedTechnicianId], references: [id], onDelete: SetNull)
+  reviewRequestedBy              User?                          @relation("RepairReviewRequestActor", fields: [reviewRequestedById], references: [id], onDelete: SetNull)
+  statusEvents                   RepairStatusEvent[]
+  items                          RepairOrderItem[]
+  estimates                      RepairEstimate[]
+  workAct                        RepairWorkAct?
+  deadlineChanges                RepairOrderDeadlineChange[]
+  photos                         RepairOrderPhoto[]
+  intake                         RepairOrderIntake?
+  pickupCode                     RepairOrderPickupCode?
+  warranty                       RepairWarranty?
+  chat                           OrderChat?
+  review                         Review?
+  bonusTransactions              LoyaltyTransaction[]
+  referralReward                 CustomerReferral?              @relation("ReferralRewardOrder")
+  receipt                        RepairReceipt?
+  salaryEntry                    TechnicianSalaryEntry?
+  telegramNotifications          TelegramNotificationDelivery[]
+  maxNotifications               MaxNotificationDelivery[]
+  followUp                       RepairOrderFollowUp?
 
   @@index([customerId, createdAt])
   @@index([assignedTechnicianId, status, updatedAt])
@@ -594,27 +608,32 @@ model RepairOrderItem {
 }
 
 model RepairEstimate {
-  id                   String                  @id @default(uuid()) @db.Uuid
-  orderId              String                  @map("order_id") @db.Uuid
-  createdById          String?                 @map("created_by_id") @db.Uuid
-  version              Int
-  kind                 RepairEstimateKind
-  status               RepairEstimateStatus    @default(PENDING)
-  diagnosis            String                  @db.VarChar(2000)
-  itemsSnapshot        Json                    @map("items_snapshot")
-  totalRub             Int                     @map("total_rub")
-  customerResponseNote String?                 @map("customer_response_note") @db.VarChar(500)
-  responseMethod       CustomerApprovalMethod? @map("response_method")
-  respondedById        String?                 @map("responded_by_id") @db.Uuid
-  submittedAt          DateTime                @default(now()) @map("submitted_at") @db.Timestamptz(3)
-  respondedAt          DateTime?               @map("responded_at") @db.Timestamptz(3)
-  createdAt            DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
-  order                RepairOrder             @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  createdBy            User?                   @relation("RepairEstimateCreator", fields: [createdById], references: [id], onDelete: SetNull)
-  respondedBy          User?                   @relation("RepairEstimateResponder", fields: [respondedById], references: [id], onDelete: SetNull)
+  id                        String                  @id @default(uuid()) @db.Uuid
+  orderId                   String                  @map("order_id") @db.Uuid
+  createdById               String?                 @map("created_by_id") @db.Uuid
+  version                   Int
+  kind                      RepairEstimateKind
+  status                    RepairEstimateStatus    @default(PENDING)
+  diagnosis                 String                  @db.VarChar(2000)
+  itemsSnapshot             Json                    @map("items_snapshot")
+  totalRub                  Int                     @map("total_rub")
+  customerResponseNote      String?                 @map("customer_response_note") @db.VarChar(500)
+  responseMethod            CustomerApprovalMethod? @map("response_method")
+  respondedById             String?                 @map("responded_by_id") @db.Uuid
+  submittedAt               DateTime                @default(now()) @map("submitted_at") @db.Timestamptz(3)
+  respondedAt               DateTime?               @map("responded_at") @db.Timestamptz(3)
+  callReminderSentAt        DateTime?               @map("call_reminder_sent_at") @db.Timestamptz(3)
+  callReminderAttemptCount  Int                     @default(0) @map("call_reminder_attempt_count")
+  callReminderNextAttemptAt DateTime                @default(now()) @map("call_reminder_next_attempt_at") @db.Timestamptz(3)
+  callHistory               Json                    @default("[]") @map("call_history")
+  createdAt                 DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  order                     RepairOrder             @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  createdBy                 User?                   @relation("RepairEstimateCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  respondedBy               User?                   @relation("RepairEstimateResponder", fields: [respondedById], references: [id], onDelete: SetNull)
 
   @@unique([orderId, version])
   @@index([orderId, status, version])
+  @@index([status, callReminderSentAt, callReminderNextAttemptAt, submittedAt])
   @@map("repair_estimates")
 }
 
@@ -789,6 +808,7 @@ model RepairOrderIntake {
   serialNumber        String?                @map("serial_number") @db.VarChar(160)
   includedAccessories String                 @default("") @map("included_accessories") @db.VarChar(1000)
   intakeNotes         String                 @default("") @map("intake_notes") @db.VarChar(2000)
+  checklist           Json?                  @map("checklist")
   createdById         String?                @map("created_by_id") @db.Uuid
   updatedById         String?                @map("updated_by_id") @db.Uuid
   createdAt           DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)

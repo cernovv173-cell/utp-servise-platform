@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 
-import type { UserRole } from "../../generated/prisma/client.js";
+import { Prisma, type UserRole } from "../../generated/prisma/client.js";
 import type { DatabaseClient } from "../../lib/database/database.js";
 import { HttpError } from "../../lib/http/http-error.js";
 import { validateRequest } from "../../lib/http/validate-request.js";
@@ -22,9 +22,9 @@ import {
 import { assertRepairOrderIntakeOpen } from "../company/repair-order-intake.js";
 import { scheduleMaxRepairNotification } from "../max/max-notifications.js";
 import {
+  sendPushNotification,
   sendRepairOrderNotification,
   sendRepairOrderNotificationForId,
-  sendPushNotification,
 } from "../notifications/push-notifications.js";
 import { awardReferralForFirstPaidRepair } from "../referrals/referral-rewards.js";
 import {
@@ -41,6 +41,8 @@ import {
   canTransitionRepairStatus,
   canViewRepairOrder,
 } from "./order-policy.js";
+import { createRepairArrivalEtaRouter } from "./repair-arrival-eta.routes.js";
+import { repairIntakeChecklistSchema } from "./repair-checklists.js";
 import {
   addressFromFields,
   assertRepairOrderScenarioIsComplete,
@@ -50,7 +52,6 @@ import {
   createRepairOrderWithinTransaction,
 } from "./repair-order-intake.js";
 import { createRepairOrderReleaseRouter } from "./repair-order-release.routes.js";
-import { createRepairArrivalEtaRouter } from "./repair-arrival-eta.routes.js";
 import { createRepairReviewRequestRouter } from "./repair-review-request.routes.js";
 import { createRepairTechnicianCompletionRouter } from "./repair-technician-completion.routes.js";
 import {
@@ -121,12 +122,17 @@ const statusBody = z
   .strict();
 const intakeBody = z
   .object({
-    conditionSummary: z.string().trim().min(2).max(3000),
+    conditionSummary: z.string().trim().min(2).max(3000).optional(),
     serialNumber: z.string().trim().max(160).optional(),
     includedAccessories: z.string().trim().max(1000).optional(),
     intakeNotes: z.string().trim().max(2000).optional(),
+    checklist: repairIntakeChecklistSchema.optional(),
   })
-  .strict();
+  .strict()
+  .refine(
+    (body) =>
+      body.conditionSummary !== undefined || body.checklist !== undefined,
+  );
 const expectedCompletionBody = z
   .object({
     expectedCompletionAt: z.string().datetime({ offset: true }).nullable(),
@@ -296,6 +302,7 @@ const orderDetails = (role: UserRole) => ({
       rightCondition: true,
       rightPhotoObjectId: true,
       conditionSummary: true,
+      checklist: true,
       intakeMediaObjectId: true,
       intakeMediaType: true,
       serialNumber: true,
@@ -1485,16 +1492,28 @@ export const createOrdersRouter = (database: DatabaseClient): Router => {
         );
       }
       const intakeData = {
-        ...input,
-        serialNumber: input.serialNumber || null,
-        includedAccessories: input.includedAccessories || "",
-        intakeNotes: input.intakeNotes || "",
+        ...(input.conditionSummary !== undefined
+          ? { conditionSummary: input.conditionSummary }
+          : {}),
+        ...(input.checklist !== undefined
+          ? { checklist: input.checklist as Prisma.InputJsonValue }
+          : {}),
+        ...(input.serialNumber !== undefined
+          ? { serialNumber: input.serialNumber || null }
+          : {}),
+        ...(input.includedAccessories !== undefined
+          ? { includedAccessories: input.includedAccessories || "" }
+          : {}),
+        ...(input.intakeNotes !== undefined
+          ? { intakeNotes: input.intakeNotes || "" }
+          : {}),
         updatedById: user.id,
       };
       const intake = await database.repairOrderIntake.upsert({
         where: { orderId },
         create: {
           orderId,
+          conditionSummary: input.conditionSummary ?? "",
           ...intakeData,
           createdById: user.id,
         },

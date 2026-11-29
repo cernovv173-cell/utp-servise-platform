@@ -1037,6 +1037,57 @@ object ApiClient {
             .put("intakeNotes", intakeNotes),
     ).getJSONObject("intake").toRepairOrderIntake()
 
+    fun saveOrderIntakeChecklist(
+        token: String,
+        orderId: String,
+        serialNumber: String,
+        checklist: RepairIntakeChecklist,
+    ): RepairOrderIntake = request(
+        "PUT", "/orders/$orderId/intake", token,
+        JSONObject()
+            .put("serialNumber", serialNumber)
+            .put("checklist", JSONObject()
+                .put("devicePowersOn", checklist.devicePowersOn ?: JSONObject.NULL)
+                .put("screenDamage", checklist.screenDamage ?: JSONObject.NULL)
+                .put("caseDamage", checklist.caseDamage ?: JSONObject.NULL)
+                .put("moistureSigns", checklist.moistureSigns ?: JSONObject.NULL)
+                .put("chargerIncluded", checklist.chargerIncluded ?: JSONObject.NULL)
+                .put("powerCableIncluded", checklist.powerCableIncluded ?: JSONObject.NULL)
+                .put("carryingCaseIncluded", checklist.carryingCaseIncluded ?: JSONObject.NULL)
+                .put("otherAccessoriesIncluded", checklist.otherAccessoriesIncluded ?: JSONObject.NULL)),
+    ).getJSONObject("intake").toRepairOrderIntake()
+
+    fun saveRepairCompletionChecklist(
+        token: String,
+        orderId: String,
+        items: List<RepairCompletionChecklistItem>,
+    ) = request(
+        "PUT", "/orders/$orderId/completion-checklist", token,
+        JSONObject().put("items", JSONArray().apply {
+            items.forEach { item ->
+                put(
+                    JSONObject()
+                        .put("orderItemId", item.orderItemId)
+                        .put("completed", requireNotNull(item.completed) { "Отметьте каждую работу." }),
+                )
+            }
+        }),
+    )
+
+    fun saveRepairDeliveryChecklist(
+        token: String,
+        orderId: String,
+        checklist: RepairDeliveryChecklist,
+    ) = request(
+        "PUT", "/orders/$orderId/delivery-checklist", token,
+        JSONObject().put("checklist", JSONObject()
+            .put("devicePowersOn", checklist.devicePowersOn ?: JSONObject.NULL)
+            .put("basicFunctionsChecked", checklist.basicFunctionsChecked ?: JSONObject.NULL)
+            .put("accessoriesMatched", checklist.accessoriesMatched ?: JSONObject.NULL)
+            .put("appearanceReviewed", checklist.appearanceReviewed ?: JSONObject.NULL)
+            .put("warrantyCardIssued", checklist.warrantyCardIssued ?: JSONObject.NULL)),
+    )
+
     fun repairOrderReleaseSummary(token: String, orderId: String): RepairOrderReleaseSummary = request(
         "GET", "/orders/$orderId/release-summary", token,
     ).toRepairOrderReleaseSummary()
@@ -1180,6 +1231,7 @@ object ApiClient {
         estimateId: String,
         decision: String,
         note: String?,
+        approvalMethod: String = "PHONE",
     ): RepairEstimate = request(
         "PATCH",
         "/orders/$orderId/estimates/$estimateId/review",
@@ -1187,7 +1239,7 @@ object ApiClient {
         JSONObject()
             .put("decision", decision)
             .put("note", note ?: JSONObject.NULL)
-            .put("approvalMethod", "PHONE"),
+            .put("approvalMethod", approvalMethod),
     ).getJSONObject("estimate").toRepairEstimate()
 
     fun saveRepairWorkAct(

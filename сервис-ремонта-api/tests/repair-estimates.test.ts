@@ -283,7 +283,7 @@ test("repair estimate defers stock use until approval and blocks bypass", async 
       body: JSON.stringify({ decision: "APPROVED" }),
     },
   );
-  assert.equal(customerApproval.status, 403);
+  assert.equal(customerApproval.status, 400);
   assert.equal(stockQuantity, 5);
   assert.equal(orderItems.length, 0);
 
@@ -298,7 +298,7 @@ test("repair estimate defers stock use until approval and blocks bypass", async 
       body: JSON.stringify({ decision: "APPROVED" }),
     },
   );
-  assert.equal(legacyCustomerApproval.status, 403);
+  assert.equal(legacyCustomerApproval.status, 400);
   assert.equal(stockQuantity, 5);
 
   const technicianApproval = await fetch(
@@ -322,10 +322,16 @@ test("repair estimate defers stock use until approval and blocks bypass", async 
         authorization: `Bearer ${adminToken}`,
         "content-type": "application/json",
       },
-      body: JSON.stringify({ decision: "APPROVED", approvalMethod: "PHONE" }),
+      body: JSON.stringify({ decision: "NO_ANSWER", approvalMethod: "PHONE" }),
     },
   );
-  assert.equal(adminApproval.status, 403);
+  assert.equal(adminApproval.status, 200);
+  assert.equal(estimate?.status, "PENDING");
+  assert.equal(
+    (estimate?.callHistory as Array<{ outcome: string }> | undefined)?.[0]
+      ?.outcome,
+    "NO_ANSWER",
+  );
   assert.equal(stockQuantity, 5);
   assert.equal(orderItems.length, 0);
 
@@ -358,4 +364,39 @@ test("repair estimate defers stock use until approval and blocks bypass", async 
   });
   assert.equal(startAfterApproval.status, 200);
   assert.equal(order.status, "IN_PROGRESS");
+
+  const additionalEstimate = await fetch(`${baseUrl}/estimates`, {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${technicianToken}`,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({
+      diagnosis: "Нужна дополнительная работа.",
+      items: [{ catalogItemId, quantity: 1 }],
+    }),
+  });
+  assert.equal(additionalEstimate.status, 201);
+  const additionalEstimateBody = (await additionalEstimate.json()) as {
+    estimate: { id: string };
+  };
+  const customerPortalApproval = await fetch(
+    `${baseUrl}/estimates/${additionalEstimateBody.estimate.id}/review`,
+    {
+      method: "PATCH",
+      headers: {
+        authorization: `Bearer ${customerToken}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        decision: "APPROVED",
+        approvalMethod: "CUSTOMER_PORTAL",
+      }),
+    },
+  );
+  assert.equal(customerPortalApproval.status, 200);
+  assert.equal(estimate?.responseMethod, "CUSTOMER_PORTAL");
+  assert.equal(estimate?.respondedById, customerId);
+  assert.equal(stockQuantity, 2);
+  assert.equal(orderItems.length, 2);
 });

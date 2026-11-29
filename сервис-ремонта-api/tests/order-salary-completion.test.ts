@@ -35,21 +35,21 @@ test("assigned technician releases the order and verifies payment, warranty, and
   };
   const items = [
     {
-      id: "line-1",
+      id: "11111111-1111-4111-8111-111111111111",
       type: "SERVICE",
       name: "Ремонт",
       quantity: 2,
       unitPriceRub: 500,
     },
     {
-      id: "line-2",
+      id: "22222222-2222-4222-8222-222222222222",
       type: "SERVICE",
       name: "Диагностика",
       quantity: 1,
       unitPriceRub: 200,
     },
     {
-      id: "line-3",
+      id: "33333333-3333-4333-8333-333333333333",
       type: "SPARE_PART",
       name: "Запчасть",
       quantity: 1,
@@ -72,6 +72,14 @@ test("assigned technician releases the order and verifies payment, warranty, and
     diagnosisFeeRub: number;
     visitFeeRub: number;
     items: typeof items;
+    completionChecklist: { orderItemId: string; completed: boolean }[];
+    deliveryChecklist: {
+      devicePowersOn: boolean;
+      basicFunctionsChecked: boolean;
+      accessoriesMatched: boolean;
+      appearanceReviewed: boolean;
+      warrantyCardIssued: boolean;
+    } | null;
     receipt: Record<string, unknown> | null;
     salaryEntry: Record<string, unknown> | null;
     bonusDiscountRub?: number;
@@ -91,6 +99,17 @@ test("assigned technician releases the order and verifies payment, warranty, and
     diagnosisFeeRub: 0,
     visitFeeRub: 0,
     items,
+    completionChecklist: items.map(({ id }) => ({
+      orderItemId: id,
+      completed: true,
+    })),
+    deliveryChecklist: {
+      devicePowersOn: true,
+      basicFunctionsChecked: true,
+      accessoriesMatched: true,
+      appearanceReviewed: true,
+      warrantyCardIssued: true,
+    },
     receipt: null,
     salaryEntry: null,
   };
@@ -216,6 +235,15 @@ test("assigned technician releases the order and verifies payment, warranty, and
     authorization: `Bearer ${adminSessionToken}`,
     "content-type": "application/json",
   };
+
+  const savedDeliveryChecklist = order.deliveryChecklist;
+  order.deliveryChecklist = null;
+  const releaseWithoutDeliveryChecklist = await fetch(
+    `${endpoint}/release-summary`,
+    { headers: technicianHeaders },
+  );
+  assert.equal(releaseWithoutDeliveryChecklist.status, 409);
+  order.deliveryChecklist = savedDeliveryChecklist;
 
   const summaryResponse = await fetch(`${endpoint}/release-summary`, {
     headers: technicianHeaders,

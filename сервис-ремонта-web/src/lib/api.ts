@@ -65,7 +65,15 @@ export type RepairEstimate = {
   }[];
   totalRub: number;
   customerResponseNote: string | null;
-  responseMethod: "PHONE" | null;
+  responseMethod: "PHONE" | "CUSTOMER_PORTAL" | null;
+  callReminderSentAt?: string | null;
+  callHistory?: {
+    outcome: "APPROVED" | "DECLINED" | "NO_ANSWER" | "CALLBACK_LATER";
+    actorId: string;
+    actorName: string;
+    note: string | null;
+    createdAt: string;
+  }[];
   submittedAt: string;
   respondedAt: string | null;
   createdBy: { id: string; displayName: string } | null;
@@ -249,6 +257,10 @@ export type RepairOrder = {
     unitPriceRub: number;
   }[];
   estimates?: RepairEstimate[];
+  completionChecklist?: { orderItemId: string; completed: boolean }[] | null;
+  completionChecklistUpdatedAt?: string | null;
+  deliveryChecklist?: RepairDeliveryChecklist | null;
+  deliveryChecklistUpdatedAt?: string | null;
   workActRequired?: boolean;
   workAct?: RepairWorkAct | null;
   review?: { id: string } | null;
@@ -438,6 +450,25 @@ export type CustomerFeedback = CustomerFeedbackSubmission & {
   };
 };
 
+export type RepairIntakeChecklist = {
+  devicePowersOn: boolean | null;
+  screenDamage: boolean | null;
+  caseDamage: boolean | null;
+  moistureSigns: boolean | null;
+  chargerIncluded: boolean | null;
+  powerCableIncluded: boolean | null;
+  carryingCaseIncluded: boolean | null;
+  otherAccessoriesIncluded: boolean | null;
+};
+
+export type RepairDeliveryChecklist = {
+  devicePowersOn: boolean | null;
+  basicFunctionsChecked: boolean | null;
+  accessoriesMatched: boolean | null;
+  appearanceReviewed: boolean | null;
+  warrantyCardIssued: boolean | null;
+};
+
 export type RepairOrderIntake = {
   id: string;
   orderId: string;
@@ -455,6 +486,7 @@ export type RepairOrderIntake = {
   serialNumber: string | null;
   includedAccessories: string;
   intakeNotes: string;
+  checklist?: RepairIntakeChecklist | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -1317,16 +1349,39 @@ export const reviewRepairEstimate = (
   token: string,
   orderId: string,
   estimateId: string,
-  decision: "APPROVED" | "DECLINED",
+  decision: "APPROVED" | "DECLINED" | "NO_ANSWER" | "CALLBACK_LATER",
   note?: string,
+  approvalMethod: "PHONE" | "CUSTOMER_PORTAL" = "PHONE",
 ) =>
   apiRequest<{ estimate: RepairEstimate }>(
     `/orders/${orderId}/estimates/${estimateId}/review`,
     token,
     {
       method: "PATCH",
-      body: JSON.stringify({ decision, note, approvalMethod: "PHONE" }),
+      body: JSON.stringify({ decision, note, approvalMethod }),
     },
+  );
+
+export const saveRepairCompletionChecklist = (
+  token: string,
+  orderId: string,
+  items: { orderItemId: string; completed: boolean }[],
+) =>
+  apiRequest<{ completionChecklist: RepairOrder["completionChecklist"] }>(
+    `/orders/${orderId}/completion-checklist`,
+    token,
+    { method: "PUT", body: JSON.stringify({ items }) },
+  );
+
+export const saveRepairDeliveryChecklist = (
+  token: string,
+  orderId: string,
+  checklist: RepairDeliveryChecklist,
+) =>
+  apiRequest<{ deliveryChecklist: RepairDeliveryChecklist }>(
+    `/orders/${orderId}/delivery-checklist`,
+    token,
+    { method: "PUT", body: JSON.stringify({ checklist }) },
   );
 
 export const saveRepairWorkAct = (
@@ -1518,10 +1573,12 @@ export const uploadIntakeMedia = (token: string, orderId: string, file: File) =>
 export const saveOrderIntake = (
   token: string,
   orderId: string,
-  input: Pick<
-    RepairOrderIntake,
-    "conditionSummary" | "serialNumber" | "includedAccessories" | "intakeNotes"
-  >,
+  input: Partial<
+    Pick<
+      RepairOrderIntake,
+      "conditionSummary" | "serialNumber" | "includedAccessories" | "intakeNotes"
+    >
+  > & { checklist?: RepairIntakeChecklist },
 ) =>
   apiRequest<{ intake: RepairOrderIntake }>(`/orders/${orderId}/intake`, token, {
     method: "PUT",

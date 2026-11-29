@@ -711,6 +711,7 @@ internal fun AuthenticatedWorkspace(
                                 RepairOrdersScreen(
                                     "Управление заказами", orders, user.role, token, staff,
                                     catalogItems, false, runAction, refresh, onReview = {}, currentUserId = user.id,
+                                    isAdminAssistant = user.isAdminAssistant,
                                 )
                             }
                             composable("admin/seasonal") {
@@ -728,7 +729,7 @@ internal fun AuthenticatedWorkspace(
                                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 20.dp),
                                 )
                             }
-                            composable("admin/history") { RepairOrdersScreen("История ремонтов", orders, user.role, token, staff, catalogItems, true, runAction, refresh, onReview = {}, currentUserId = user.id) }
+                            composable("admin/history") { RepairOrdersScreen("История ремонтов", orders, user.role, token, staff, catalogItems, true, runAction, refresh, onReview = {}, currentUserId = user.id, isAdminAssistant = user.isAdminAssistant) }
                             composable("admin/new-order") {
                                 AdminOrderCreationScreen(
                                     token = token,

@@ -23,6 +23,7 @@ import { RepairDeadlineHistory } from "@/features/orders/repair-deadline";
 import { RepairDeadlineEditor } from "@/features/orders/repair-deadline";
 import { RepairEstimatePanel } from "@/features/orders/repair-estimate-panel";
 import { RepairOrderChat } from "@/features/orders/repair-order-chat";
+import { RepairOrderChecklists } from "@/features/orders/repair-order-checklists";
 import { RepairOrderDisclosureSummary } from "@/features/orders/repair-order-disclosure-summary";
 import { RepairOrderInformation } from "@/features/orders/repair-order-information";
 import { RepairOrderIntakeNotice } from "@/features/orders/repair-order-intake-notice";
@@ -399,6 +400,19 @@ const OrdersPage = () => {
                     order={order}
                     token={token}
                     catalogItems={catalog.data?.catalogItems ?? []}
+                    onRefresh={() =>
+                      Promise.all([
+                        queryClient.invalidateQueries({ queryKey: ["orders", token] }),
+                        queryClient.invalidateQueries({ queryKey: ["order-search", token] }),
+                      ])
+                    }
+                  />
+                )}
+                {token && user && (
+                  <RepairOrderChecklists
+                    key={`${order.id}:${order.completionChecklistUpdatedAt ?? "new"}:${order.deliveryChecklistUpdatedAt ?? "new"}:${order.items.map((item) => item.id).join(",")}`}
+                    order={order}
+                    token={token}
                     onRefresh={() =>
                       Promise.all([
                         queryClient.invalidateQueries({ queryKey: ["orders", token] }),

@@ -9,6 +9,7 @@ import { startNewsPushWorker } from "./features/news/news-push-worker.js";
 import { startBirthdayPushWorker } from "./features/notifications/birthday-push-worker.js";
 import { startMaintenanceReminderWorker } from "./features/notifications/maintenance-reminder-worker.js";
 import { startOrderArchiveWorker } from "./features/orders/order-archive-worker.js";
+import { startRepairEstimateCallReminderWorker } from "./features/orders/repair-estimate-call-reminder-worker.js";
 import { startRepairFollowUpPushWorker } from "./features/orders/repair-follow-up-push-worker.js";
 import { startMonthlySalaryReportWorker } from "./features/salary/monthly-salary-report-worker.js";
 import { startTelegramNotificationWorker } from "./features/telegram/telegram-notifications.js";
@@ -68,6 +69,10 @@ const start = async (): Promise<void> => {
     database && config.nodeEnv === "production"
       ? startRepairFollowUpPushWorker(database.client)
       : () => undefined;
+  const stopRepairEstimateCallReminderWorker =
+    database && config.nodeEnv === "production"
+      ? startRepairEstimateCallReminderWorker(database.client)
+      : () => undefined;
   const stopOrderArchiveWorker = database
     ? startOrderArchiveWorker(database.client)
     : () => undefined;
@@ -104,6 +109,7 @@ const start = async (): Promise<void> => {
     stopBirthdayPushWorker();
     stopMaintenanceReminderWorker();
     stopRepairFollowUpPushWorker();
+    stopRepairEstimateCallReminderWorker();
     stopOrderArchiveWorker();
     stopTelegramNotificationWorker();
     stopMaxNotificationWorker();

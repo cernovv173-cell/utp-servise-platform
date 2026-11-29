@@ -11,9 +11,10 @@ import {
   getAuthenticatedUser,
   requireRoles,
 } from "../auth/auth.middleware.js";
+import { isFullAdmin } from "../auth/staff-permissions.js";
 import { isInventoryCatalogItem } from "../catalog/catalog-policy.js";
 import { sendRepairOrderNotification } from "../notifications/push-notifications.js";
-import { canAddRepairOrderItem, canViewRepairOrder } from "./order-policy.js";
+import { canAddRepairOrderItem } from "./order-policy.js";
 
 const orderIdParams = z.object({ orderId: z.string().uuid() });
 const reviewParams = z.object({
@@ -54,11 +55,37 @@ const submitEstimateBody = z
 
 const reviewEstimateBody = z
   .object({
-    decision: z.enum(["APPROVED", "DECLINED"]),
+    decision: z.enum(["APPROVED", "DECLINED", "NO_ANSWER", "CALLBACK_LATER"]),
     note: z.string().trim().max(500).optional(),
-    approvalMethod: z.literal("PHONE"),
+    approvalMethod: z.enum(["PHONE", "CUSTOMER_PORTAL"]),
   })
-  .strict();
+  .strict()
+  .superRefine(({ decision, approvalMethod }, context) => {
+    if (
+      approvalMethod === "CUSTOMER_PORTAL" &&
+      decision !== "APPROVED" &&
+      decision !== "DECLINED"
+    ) {
+      context.addIssue({
+        code: "custom",
+        message:
+          "В личном кабинете клиент может согласовать или отклонить смету.",
+        path: ["decision"],
+      });
+    }
+  });
+
+const estimateCallHistorySchema = z.array(
+  z
+    .object({
+      outcome: z.enum(["APPROVED", "DECLINED", "NO_ANSWER", "CALLBACK_LATER"]),
+      actorId: z.string().uuid(),
+      actorName: z.string().min(1).max(120),
+      note: z.string().max(500).nullable(),
+      createdAt: z.string().datetime(),
+    })
+    .strict(),
+);
 
 const orderIdOf = (response: { locals: { input?: unknown } }): string =>
   (response.locals.input as { readonly params: { readonly orderId: string } })
@@ -286,7 +313,6 @@ export const createRepairEstimatesRouter = (
   router.patch(
     estimateReviewPaths,
     requireAuth,
-    requireRoles("TECHNICIAN"),
     validateRequest({ params: reviewParams, body: reviewEstimateBody }),
     async (_request, response) => {
       const user = getAuthenticatedUser(response);
@@ -315,10 +341,23 @@ export const createRepairEstimatesRouter = (
             status: true,
           },
         });
+        if (!order) {
+          throw new HttpError(404, "ORDER_NOT_FOUND", "Заявка не найдена.");
+        }
+        const isCustomerPortalResponse =
+          body.approvalMethod === "CUSTOMER_PORTAL" &&
+          user.role === "CUSTOMER" &&
+          order.customerId === user.id;
+        const isAssignedTechnicianPhoneResponse =
+          body.approvalMethod === "PHONE" &&
+          user.role === "TECHNICIAN" &&
+          order.assignedTechnicianId === user.id;
+        const isAdministratorPhoneResponse =
+          body.approvalMethod === "PHONE" && isFullAdmin(user);
         if (
-          !order ||
-          order.assignedTechnicianId !== user.id ||
-          !canViewRepairOrder(user.role, user.id, order)
+          !isCustomerPortalResponse &&
+          !isAssignedTechnicianPhoneResponse &&
+          !isAdministratorPhoneResponse
         ) {
           throw new HttpError(404, "ORDER_NOT_FOUND", "Заявка не найдена.");
         }
@@ -337,6 +376,65 @@ export const createRepairEstimatesRouter = (
             409,
             "ESTIMATE_RESPONSE_NOT_AVAILABLE",
             "По этой заявке сейчас нельзя ответить на смету.",
+          );
+        }
+
+        const now = new Date();
+        const callEntry = {
+          outcome: body.decision,
+          actorId: user.id,
+          actorName: user.displayName,
+          note: body.note || null,
+          createdAt: now.toISOString(),
+        };
+        const parsedCallHistory = estimateCallHistorySchema.safeParse(
+          estimate.callHistory,
+        );
+        const callHistory = parsedCallHistory.success
+          ? parsedCallHistory.data
+          : [];
+
+        if (
+          body.approvalMethod === "PHONE" &&
+          (body.decision === "NO_ANSWER" || body.decision === "CALLBACK_LATER")
+        ) {
+          const updated = await transaction.repairEstimate.updateMany({
+            where: { id: estimateId, orderId, status: "PENDING" },
+            data: {
+              callHistory: [...callHistory, callEntry].slice(
+                -50,
+              ) as Prisma.InputJsonValue,
+              ...(isAdministratorPhoneResponse
+                ? { callReminderSentAt: now }
+                : {}),
+            },
+          });
+          if (updated.count !== 1) {
+            throw new HttpError(
+              409,
+              "ESTIMATE_CHANGED",
+              "Смета уже изменилась. Обновите заявку и повторите действие.",
+            );
+          }
+          const savedEstimate =
+            await transaction.repairEstimate.findUniqueOrThrow({
+              where: { id: estimateId },
+              include: {
+                createdBy: { select: { id: true, displayName: true } },
+              },
+            });
+          return {
+            estimate: savedEstimate,
+            order,
+            phoneOutcome: body.decision,
+          };
+        }
+
+        if (body.decision !== "APPROVED" && body.decision !== "DECLINED") {
+          throw new HttpError(
+            400,
+            "INVALID_ESTIMATE_DECISION",
+            "Выберите согласие или отказ от сметы.",
           );
         }
 
@@ -404,7 +502,14 @@ export const createRepairEstimatesRouter = (
             customerResponseNote: body.note || null,
             responseMethod: body.approvalMethod,
             respondedById: user.id,
-            respondedAt: new Date(),
+            respondedAt: now,
+            ...(body.approvalMethod === "PHONE"
+              ? {
+                  callHistory: [...callHistory, callEntry].slice(
+                    -50,
+                  ) as Prisma.InputJsonValue,
+                }
+              : {}),
           },
         });
         if (updated.count !== 1) {
@@ -419,15 +524,32 @@ export const createRepairEstimatesRouter = (
             where: { id: estimateId },
             include: { createdBy: { select: { id: true, displayName: true } } },
           });
-        return { estimate: savedEstimate, order };
+        return { estimate: savedEstimate, order, phoneOutcome: null };
       });
 
-      await sendRepairOrderNotification(
-        database,
-        result.order,
-        user.id,
-        `Мастер зафиксировал по телефону ${body.decision === "APPROVED" ? "согласие клиента со сметой" : "отказ клиента от сметы"} №${result.estimate.version} по заявке ${result.order.serviceNumber}.`,
-      );
+      if (result.phoneOutcome) {
+        await sendRepairOrderNotification(
+          database,
+          result.order,
+          user.id,
+          result.phoneOutcome === "NO_ANSWER"
+            ? `Не удалось дозвониться по смете №${result.estimate.version} заявки ${result.order.serviceNumber}. Ремонт остаётся на паузе до ответа клиента.`
+            : `По смете №${result.estimate.version} заявки ${result.order.serviceNumber} запланирован повторный звонок. Ремонт остаётся на паузе.`,
+        );
+      } else {
+        const decisionText =
+          body.decision === "APPROVED" ? "согласие" : "отказ";
+        const sourceText =
+          body.approvalMethod === "PHONE"
+            ? "Администратор зафиксировал по телефону"
+            : "Клиент ответил в личном кабинете:";
+        await sendRepairOrderNotification(
+          database,
+          result.order,
+          user.id,
+          `${sourceText} ${decisionText} со сметой №${result.estimate.version} по заявке ${result.order.serviceNumber}.`,
+        );
+      }
       response.json({ estimate: result.estimate });
     },
   );

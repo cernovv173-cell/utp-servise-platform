@@ -88,6 +88,15 @@ internal fun JSONObject.toOrder(): RepairOrder {
         additionalInfo = nullableString("additionalInfo"),
         receipt = optJSONObject("receipt")?.toRepairReceipt(),
         intake = optJSONObject("intake")?.toRepairOrderIntake(),
+        completionChecklist = optJSONArray("completionChecklist").mapObjects { item ->
+            RepairCompletionChecklistItem(
+                orderItemId = item.optString("orderItemId"),
+                completed = if (item.isNull("completed")) null else item.optBoolean("completed"),
+            )
+        },
+        completionChecklistUpdatedAt = nullableString("completionChecklistUpdatedAt"),
+        deliveryChecklist = optJSONObject("deliveryChecklist")?.toRepairDeliveryChecklist(),
+        deliveryChecklistUpdatedAt = nullableString("deliveryChecklistUpdatedAt"),
         warranty = optJSONObject("warranty")?.toRepairWarranty(),
         estimates = estimates.mapObjects { it.toRepairEstimate() },
         workActRequired = optBoolean("workActRequired"),
@@ -224,6 +233,16 @@ internal fun JSONObject.toRepairEstimate() = RepairEstimate(
     submittedAt = optString("submittedAt"),
     respondedAt = nullableString("respondedAt"),
     createdByName = optJSONObject("createdBy")?.nullableString("displayName"),
+    responseMethod = nullableString("responseMethod"),
+    callReminderSentAt = nullableString("callReminderSentAt"),
+    callHistory = optJSONArray("callHistory").mapObjects { entry ->
+        RepairEstimateCallEntry(
+            outcome = entry.optString("outcome"),
+            actorName = entry.optString("actorName"),
+            note = entry.nullableString("note"),
+            createdAt = entry.optString("createdAt"),
+        )
+    },
 )
 
 internal fun JSONObject.toRepairWorkAct() = RepairWorkAct(
@@ -265,6 +284,26 @@ internal fun JSONObject.toRepairOrderIntake() = RepairOrderIntake(
     serialNumber = nullableString("serialNumber"),
     includedAccessories = optString("includedAccessories"),
     intakeNotes = optString("intakeNotes"),
+    checklist = optJSONObject("checklist")?.toRepairIntakeChecklist(),
+)
+
+private fun JSONObject.toRepairIntakeChecklist() = RepairIntakeChecklist(
+    devicePowersOn = if (isNull("devicePowersOn")) null else optBoolean("devicePowersOn"),
+    screenDamage = if (isNull("screenDamage")) null else optBoolean("screenDamage"),
+    caseDamage = if (isNull("caseDamage")) null else optBoolean("caseDamage"),
+    moistureSigns = if (isNull("moistureSigns")) null else optBoolean("moistureSigns"),
+    chargerIncluded = if (isNull("chargerIncluded")) null else optBoolean("chargerIncluded"),
+    powerCableIncluded = if (isNull("powerCableIncluded")) null else optBoolean("powerCableIncluded"),
+    carryingCaseIncluded = if (isNull("carryingCaseIncluded")) null else optBoolean("carryingCaseIncluded"),
+    otherAccessoriesIncluded = if (isNull("otherAccessoriesIncluded")) null else optBoolean("otherAccessoriesIncluded"),
+)
+
+private fun JSONObject.toRepairDeliveryChecklist() = RepairDeliveryChecklist(
+    devicePowersOn = if (isNull("devicePowersOn")) null else optBoolean("devicePowersOn"),
+    basicFunctionsChecked = if (isNull("basicFunctionsChecked")) null else optBoolean("basicFunctionsChecked"),
+    accessoriesMatched = if (isNull("accessoriesMatched")) null else optBoolean("accessoriesMatched"),
+    appearanceReviewed = if (isNull("appearanceReviewed")) null else optBoolean("appearanceReviewed"),
+    warrantyCardIssued = if (isNull("warrantyCardIssued")) null else optBoolean("warrantyCardIssued"),
 )
 
 private fun JSONObject.toRepairWarranty() = RepairWarranty(

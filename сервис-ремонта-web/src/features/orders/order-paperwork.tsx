@@ -8,22 +8,80 @@ import { Modal, ModalContent, ModalDescription, ModalHeader, ModalTitle } from "
 import { repairDeviceTypeLabel } from "@/features/catalog/catalog-model";
 import { type OrderDocumentKind, printOrderDocument } from "@/features/orders/order-document-print";
 
-import { type RepairOrder, type RepairOrderIntake, saveOrderIntake } from "@/lib/api";
+import {
+  type RepairIntakeChecklist,
+  type RepairOrder,
+  type RepairOrderIntake,
+  saveOrderIntake,
+} from "@/lib/api";
 
 const defaults = (intake: RepairOrderIntake | null | undefined) => ({
-  conditionSummary:
-    intake?.conditionSummary ||
-    [intake?.frontCondition, intake?.backCondition, intake?.leftCondition, intake?.rightCondition]
-      .filter(Boolean)
-      .join("\n"),
+  checklist: intake?.checklist ?? emptyIntakeChecklist,
   serialNumber: intake?.serialNumber ?? "",
-  includedAccessories: intake?.includedAccessories ?? "",
-  intakeNotes: intake?.intakeNotes ?? "",
 });
+
+const emptyIntakeChecklist: RepairIntakeChecklist = {
+  devicePowersOn: null,
+  screenDamage: null,
+  caseDamage: null,
+  moistureSigns: null,
+  chargerIncluded: null,
+  powerCableIncluded: null,
+  carryingCaseIncluded: null,
+  otherAccessoriesIncluded: null,
+};
+
+const intakeChecklistRows: {
+  key: keyof RepairIntakeChecklist;
+  label: string;
+  yesLabel: string;
+  noLabel: string;
+}[] = [
+  { key: "devicePowersOn", label: "Устройство включается", yesLabel: "Да", noLabel: "Нет" },
+  { key: "screenDamage", label: "Повреждения экрана", yesLabel: "Есть", noLabel: "Нет" },
+  { key: "caseDamage", label: "Повреждения корпуса", yesLabel: "Есть", noLabel: "Нет" },
+  { key: "moistureSigns", label: "Следы влаги или окисления", yesLabel: "Есть", noLabel: "Нет" },
+  {
+    key: "chargerIncluded",
+    label: "Зарядное устройство",
+    yesLabel: "Передано",
+    noLabel: "Не передано",
+  },
+  {
+    key: "powerCableIncluded",
+    label: "Кабель питания",
+    yesLabel: "Передан",
+    noLabel: "Не передан",
+  },
+  {
+    key: "carryingCaseIncluded",
+    label: "Сумка или чехол",
+    yesLabel: "Переданы",
+    noLabel: "Не переданы",
+  },
+  {
+    key: "otherAccessoriesIncluded",
+    label: "Другие аксессуары",
+    yesLabel: "Переданы",
+    noLabel: "Не переданы",
+  },
+];
+
+const deliveryChecklistRows: {
+  key: keyof NonNullable<RepairOrder["deliveryChecklist"]>;
+  label: string;
+}[] = [
+  { key: "devicePowersOn", label: "Устройство включается" },
+  { key: "basicFunctionsChecked", label: "Основные функции проверены" },
+  { key: "accessoriesMatched", label: "Комплектность сверена с актом приёма" },
+  { key: "appearanceReviewed", label: "Внешнее состояние проверено при выдаче" },
+  { key: "warrantyCardIssued", label: "Гарантийный талон выдан" },
+];
 
 const documentTabs = [
   ["intake", "Акт приёма"],
   ["work-order", "Заказ-наряд"],
+  ["repair-report", "Отчёт и выдача"],
   ["warranty", "Гарантийный талон"],
 ] as const;
 
@@ -67,16 +125,14 @@ export const OrderPaperwork = ({
   const save = useMutation({
     mutationFn: () =>
       saveOrderIntake(token, order.id, {
-        conditionSummary: draft.conditionSummary,
+        checklist: draft.checklist,
         serialNumber: draft.serialNumber,
-        includedAccessories: draft.includedAccessories,
-        intakeNotes: draft.intakeNotes,
       }),
     onSuccess: async () => {
       toast.success("Акт приёма сохранён.");
       await invalidateOrders();
     },
-    onError: () => toast.error("Проверьте описание состояния устройства и повторите сохранение."),
+    onError: () => toast.error("Не удалось сохранить акт приёма. Проверьте отметки и повторите."),
   });
   const print = (kind: OrderDocumentKind) => {
     void printOrderDocument(kind, order, order.intake ?? null, order.warranty ?? null).catch(
@@ -105,8 +161,8 @@ export const OrderPaperwork = ({
           <ModalTitle>Документы · {order.serviceNumber}</ModalTitle>
           <ModalDescription className="dark:text-slate-400">
             {isOnsiteVisit
-              ? "Для выездной заявки акт приёма-передачи не оформляется. Здесь доступны заказ-наряд и гарантийный талон."
-              : "Акт приёма фиксирует комплектность и внешнее состояние устройства; заказ-наряд использует данные ремонта, гарантийный талон формируется при выдаче заказа."}
+              ? "Для выездной заявки акт приёма-передачи не оформляется. Здесь доступны заказ-наряд, отчёт и гарантийный талон."
+              : "Акт приёма, отчёт о ремонте и выдача — только списки с отметками. Фотографии в эти документы не добавляются."}
           </ModalDescription>
         </ModalHeader>
         <div className="mt-4 flex flex-wrap gap-2" role="tablist" aria-label="Документы заявки">
@@ -128,60 +184,58 @@ export const OrderPaperwork = ({
 
         {!isOnsiteVisit && document === "intake" && (
           <section className="mt-4 grid gap-4">
-            <label className="grid gap-1 text-sm font-semibold">
-              Внешнее состояние и видимые повреждения
-              <textarea
-                required
-                minLength={2}
-                maxLength={3000}
-                rows={4}
-                disabled={!canEditIntake}
-                value={draft.conditionSummary}
-                onChange={(event) =>
-                  setDraft((value) => ({ ...value, conditionSummary: event.target.value }))
-                }
-                className="rounded-lg border border-slate-200 bg-white p-3 text-sm font-normal dark:border-slate-700 dark:bg-slate-950"
-                placeholder="Кратко опишите состояние устройства и обнаруженные повреждения"
-              />
-            </label>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="grid gap-1 text-sm font-medium">
-                Серийный номер
-                <input
-                  value={draft.serialNumber}
-                  maxLength={160}
-                  disabled={!canEditIntake}
-                  onChange={(event) =>
-                    setDraft((value) => ({ ...value, serialNumber: event.target.value }))
-                  }
-                  className={inputClass}
-                />
-              </label>
-              <label className="grid gap-1 text-sm font-medium">
-                Комплектность / аксессуары
-                <input
-                  value={draft.includedAccessories}
-                  maxLength={1000}
-                  disabled={!canEditIntake}
-                  onChange={(event) =>
-                    setDraft((value) => ({ ...value, includedAccessories: event.target.value }))
-                  }
-                  className={inputClass}
-                  placeholder="Зарядное устройство, чехол…"
-                />
-              </label>
-            </div>
+            <p className="text-xs leading-5 text-slate-500">
+              Для каждой строки отметьте один вариант. Неотмеченная строка считается непроверенной.
+              Фото и свободные описания в акт не добавляются.
+            </p>
+            <ul className="grid gap-2" aria-label="Состояние и комплектность при приёме">
+              {intakeChecklistRows.map((row) => {
+                const value = draft.checklist[row.key];
+                const setValue = (next: boolean | null) =>
+                  setDraft((current) => ({
+                    ...current,
+                    checklist: { ...current.checklist, [row.key]: next },
+                  }));
+                return (
+                  <li
+                    key={row.key}
+                    className="grid gap-2 rounded-xl border border-slate-200 p-3 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center dark:border-slate-700"
+                  >
+                    <span className="text-sm font-medium">{row.label}</span>
+                    <label className="inline-flex min-h-9 items-center gap-2 text-xs">
+                      <input
+                        type="checkbox"
+                        checked={value === true}
+                        disabled={!canEditIntake}
+                        onChange={(event) => setValue(event.target.checked ? true : null)}
+                        className="size-4 accent-blue-600"
+                      />
+                      {row.yesLabel}
+                    </label>
+                    <label className="inline-flex min-h-9 items-center gap-2 text-xs">
+                      <input
+                        type="checkbox"
+                        checked={value === false}
+                        disabled={!canEditIntake}
+                        onChange={(event) => setValue(event.target.checked ? false : null)}
+                        className="size-4 accent-blue-600"
+                      />
+                      {row.noLabel}
+                    </label>
+                  </li>
+                );
+              })}
+            </ul>
             <label className="grid gap-1 text-sm font-medium">
-              Дополнительные отметки
-              <textarea
-                value={draft.intakeNotes}
-                maxLength={2000}
-                rows={2}
+              Серийный номер
+              <input
+                value={draft.serialNumber}
+                maxLength={160}
                 disabled={!canEditIntake}
                 onChange={(event) =>
-                  setDraft((value) => ({ ...value, intakeNotes: event.target.value }))
+                  setDraft((value) => ({ ...value, serialNumber: event.target.value }))
                 }
-                className="rounded-lg border border-slate-200 bg-white p-3 text-sm dark:border-slate-700 dark:bg-slate-950"
+                className={inputClass}
               />
             </label>
             <div className="flex flex-wrap gap-2">
@@ -245,9 +299,22 @@ export const OrderPaperwork = ({
                 {order.visitPickupAgreedAt ? "подтверждено" : "не зафиксировано"}
               </p>
             ) : (
-              <p className="text-sm">
-                Состояние при приёме: {order.intake?.conditionSummary || "акт приёма не заполнен"}
-              </p>
+              <div className="grid gap-1 text-sm">
+                <h3 className="font-semibold">Состояние и комплектность при приёме</h3>
+                {intakeChecklistRows.map((row) => {
+                  const value = order.intake?.checklist?.[row.key];
+                  return (
+                    <p key={row.key}>
+                      {value === true ? "☑" : value === false ? "☒" : "☐"} {row.label}:{" "}
+                      {value === true
+                        ? row.yesLabel
+                        : value === false
+                          ? row.noLabel
+                          : "не отмечено"}
+                    </p>
+                  );
+                })}
+              </div>
             )}
             <button
               type="button"
@@ -256,6 +323,61 @@ export const OrderPaperwork = ({
             >
               <Printer size={15} aria-hidden="true" />
               Печать заказ-наряда
+            </button>
+          </section>
+        )}
+
+        {document === "repair-report" && (
+          <section className="mt-4 grid gap-4 rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+            <div>
+              <h2 className="text-lg font-semibold">
+                Отчёт о ремонте и выдаче · {order.serviceNumber}
+              </h2>
+              <p className="mt-1 text-sm text-slate-500">
+                Список работ и проверок с отметками. Фотографии не требуются.
+              </p>
+            </div>
+            <div className="grid gap-2">
+              <h3 className="font-semibold">Работы и материалы</h3>
+              {order.items.length ? (
+                order.items.map((item) => {
+                  const completed = order.completionChecklist?.find(
+                    (entry) => entry.orderItemId === item.id,
+                  )?.completed;
+                  return (
+                    <p key={item.id} className="text-sm">
+                      {completed === undefined ? "☐" : completed ? "☑" : "☒"} {item.name} ·{" "}
+                      {item.quantity} шт. ·{" "}
+                      {completed === undefined
+                        ? "не отмечено"
+                        : completed
+                          ? "выполнено"
+                          : "не выполнено"}
+                    </p>
+                  );
+                })
+              ) : (
+                <p className="text-sm text-slate-500">Работы пока не добавлены.</p>
+              )}
+            </div>
+            <div className="grid gap-2">
+              <h3 className="font-semibold">Проверка перед выдачей</h3>
+              {deliveryChecklistRows.map((row) => {
+                const value = order.deliveryChecklist?.[row.key];
+                return (
+                  <p key={row.key} className="text-sm">
+                    {value === true ? "☑" : value === false ? "☒" : "☐"} {row.label}:{" "}
+                    {value === true ? "Да" : value === false ? "Нет" : "не отмечено"}
+                  </p>
+                );
+              })}
+            </div>
+            <button
+              type="button"
+              onClick={() => print("repair-report")}
+              className="inline-flex min-h-10 w-fit items-center gap-2 rounded-lg border border-slate-200 px-4 text-sm font-medium dark:border-slate-700"
+            >
+              <Printer size={15} aria-hidden="true" /> Печать отчёта и выдачи
             </button>
           </section>
         )}

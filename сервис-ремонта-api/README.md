@@ -707,3 +707,17 @@ are routed to `repair_updates_soft_spark` by default; `customer_offer_winner` us
 `repair_winner_soft_spark`, which the Android app creates with the separate celebration sound.
 The new additive
 `20261028190000_customer_offer_push_deliveries` migration adds only the delivery queue.
+
+## Repair estimates and service checklists
+
+Repair estimates require an explicit customer decision in the portal or a staff-recorded
+telephone decision. If there is no response for one hour, the API queues a reminder for the
+administrator to contact the customer; silence never approves paid work or starts the repair.
+Recording no answer or a callback request leaves the estimate pending and stock unchanged.
+The estimate history records the response channel and call outcomes.
+
+Intake, repair-completion, and customer-handover documents use fixed yes/no checklist rows.
+They do not require photos or free-form repair reports. The assigned technician or full
+administrator can save the repair and handover checklists; the existing intake permissions remain
+in force. A service-centre order cannot be released until the required intake, work, and handover
+checklists are complete. The Web and Android documents print the saved checklist marks.

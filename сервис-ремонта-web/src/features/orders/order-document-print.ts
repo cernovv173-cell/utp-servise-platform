@@ -1,8 +1,47 @@
 import { repairDeviceTypeLabel } from "@/features/catalog/catalog-model";
 
-import { type RepairOrder, type RepairOrderIntake, type RepairWarranty } from "@/lib/api";
+import {
+  type RepairDeliveryChecklist,
+  type RepairIntakeChecklist,
+  type RepairOrder,
+  type RepairOrderIntake,
+  type RepairWarranty,
+} from "@/lib/api";
 
-export type OrderDocumentKind = "intake" | "work-order" | "warranty";
+export type OrderDocumentKind = "intake" | "work-order" | "warranty" | "repair-report";
+
+const intakeChecklistLabels: Record<keyof RepairIntakeChecklist, string> = {
+  devicePowersOn: "Устройство включается",
+  screenDamage: "Повреждения экрана",
+  caseDamage: "Повреждения корпуса",
+  moistureSigns: "Следы влаги или окисления",
+  chargerIncluded: "Зарядное устройство передано",
+  powerCableIncluded: "Кабель питания передан",
+  carryingCaseIncluded: "Сумка или чехол переданы",
+  otherAccessoriesIncluded: "Другие аксессуары переданы",
+};
+
+const deliveryChecklistLabels: Record<keyof RepairDeliveryChecklist, string> = {
+  devicePowersOn: "Устройство включается",
+  basicFunctionsChecked: "Основные функции проверены",
+  accessoriesMatched: "Комплектность сверена с актом приёма",
+  appearanceReviewed: "Внешнее состояние проверено при выдаче",
+  warrantyCardIssued: "Гарантийный талон выдан",
+};
+
+const checkedValue = (value: boolean | null | undefined) =>
+  value === true ? "Да" : value === false ? "Нет" : "Не отмечено";
+
+const checklistMarkup = <T extends string>(
+  checklist: Partial<Record<T, boolean | null>> | null | undefined,
+  labels: Record<T, string>,
+) =>
+  `<ul>${(Object.keys(labels) as T[])
+    .map(
+      (key) =>
+        `<li>${escapeHtml(labels[key])}: <strong>${checkedValue(checklist?.[key])}</strong></li>`,
+    )
+    .join("")}</ul>`;
 
 const escapeHtml = (value: string | number | null | undefined) =>
   String(value ?? "—").replace(
@@ -41,12 +80,14 @@ export const printOrderDocument = async (
       ? "Акт приёма устройства"
       : kind === "work-order"
         ? "Заказ-наряд"
-        : "Гарантийный талон";
+        : kind === "warranty"
+          ? "Гарантийный талон"
+          : "Отчёт о ремонте и выдаче";
   let body = "";
 
   try {
     if (kind === "intake" && intake) {
-      body = `<p>Клиент: ${escapeHtml(order.customer?.displayName)} · ${escapeHtml(order.contactPhone)}</p><p>Устройство: ${escapeHtml(repairDeviceTypeLabel(order.deviceType))} · серийный номер: ${escapeHtml(intake.serialNumber)}</p><p>Заявленная неисправность: ${escapeHtml(order.problem)}</p><h2>Состояние при приёме</h2><p>${escapeHtml(intake.conditionSummary)}</p><p>Комплектность: ${escapeHtml(intake.includedAccessories)}</p><p>Дополнительные отметки: ${escapeHtml(intake.intakeNotes)}</p>`;
+      body = `<p>Клиент: ${escapeHtml(order.customer?.displayName)} · ${escapeHtml(order.contactPhone)}</p><p>Устройство: ${escapeHtml(repairDeviceTypeLabel(order.deviceType))} · серийный номер: ${escapeHtml(intake.serialNumber)}</p><p>Заявленная неисправность: ${escapeHtml(order.problem)}</p><h2>Состояние и комплектность</h2>${checklistMarkup(intake.checklist, intakeChecklistLabels)}`;
     } else if (kind === "work-order") {
       const rows = order.items
         .map(
@@ -57,8 +98,19 @@ export const printOrderDocument = async (
       const isVisitOrder = (order.visitScenarioVersion ?? 0) > 0;
       const deviceDetails = isVisitOrder
         ? `<p>Устройство: ${escapeHtml(repairDeviceTypeLabel(order.deviceType))}</p><p>Согласие клиента на перевозку в сервис: ${order.visitPickupAgreedAt ? "подтверждено" : "не зафиксировано"}.</p>`
-        : `<p>Устройство: ${escapeHtml(repairDeviceTypeLabel(order.deviceType))} · серийный номер: ${escapeHtml(intake?.serialNumber)}</p><p>Состояние при приёме: ${escapeHtml(intake?.conditionSummary ?? "Акт приёма ещё не заполнен")}</p>`;
+        : `<p>Устройство: ${escapeHtml(repairDeviceTypeLabel(order.deviceType))} · серийный номер: ${escapeHtml(intake?.serialNumber)}</p><h2>Состояние при приёме</h2>${checklistMarkup(intake?.checklist, intakeChecklistLabels)}`;
       body = `<p>Клиент: ${escapeHtml(order.customer?.displayName)} · ${escapeHtml(order.contactPhone)}</p>${deviceDetails}<p>Адрес: ${escapeHtml(order.address)}</p><p>Неисправность со слов клиента: ${escapeHtml(order.problem)}</p><p>Диагностика / выполненные работы: ${escapeHtml(order.items.map((item) => item.name).join(", ") || "Заполните состав работ в карточке заявки")}</p><table><thead><tr><th>Работа / материал</th><th>Кол-во</th><th>Цена</th><th>Сумма</th></tr></thead><tbody>${rows}</tbody></table>`;
+    } else if (kind === "repair-report") {
+      const completedById = new Map(
+        (order.completionChecklist ?? []).map((item) => [item.orderItemId, item.completed]),
+      );
+      const completionRows = order.items
+        .map((item) => {
+          const completed = completedById.get(item.id);
+          return `<li>${escapeHtml(item.name)} · ${escapeHtml(item.quantity)} шт. — <strong>${completed === undefined ? "Не отмечено" : completed ? "Выполнено" : "Не выполнено"}</strong></li>`;
+        })
+        .join("");
+      body = `<p>Клиент: ${escapeHtml(order.customer?.displayName)} · ${escapeHtml(order.contactPhone)}</p><p>Устройство: ${escapeHtml(repairDeviceTypeLabel(order.deviceType))} · ${escapeHtml(order.deviceBrand)} ${escapeHtml(order.deviceModel)}</p><p>Заявленная неисправность: ${escapeHtml(order.problem)}</p><h2>Работы и материалы</h2><ul>${completionRows || "<li>Позиции не добавлены</li>"}</ul><h2>Проверка перед выдачей</h2>${checklistMarkup(order.deliveryChecklist, deliveryChecklistLabels)}`;
     } else if (kind === "warranty" && warranty) {
       const warrantyPeriod =
         warranty.warrantyDays === 365 || warranty.warrantyDays === 366

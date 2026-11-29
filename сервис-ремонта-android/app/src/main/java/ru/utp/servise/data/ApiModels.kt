@@ -185,6 +185,10 @@ data class RepairOrder(
     val receipt: RepairReceipt? = null,
     val archivedAt: String? = null,
     val intake: RepairOrderIntake? = null,
+    val completionChecklist: List<RepairCompletionChecklistItem> = emptyList(),
+    val completionChecklistUpdatedAt: String? = null,
+    val deliveryChecklist: RepairDeliveryChecklist? = null,
+    val deliveryChecklistUpdatedAt: String? = null,
     val warranty: RepairWarranty? = null,
     val estimates: List<RepairEstimate> = emptyList(),
     val workActRequired: Boolean = false,
@@ -281,6 +285,40 @@ data class RepairEstimate(
     val submittedAt: String,
     val respondedAt: String?,
     val createdByName: String?,
+    val responseMethod: String? = null,
+    val callReminderSentAt: String? = null,
+    val callHistory: List<RepairEstimateCallEntry> = emptyList(),
+)
+
+data class RepairEstimateCallEntry(
+    val outcome: String,
+    val actorName: String,
+    val note: String?,
+    val createdAt: String,
+)
+
+data class RepairIntakeChecklist(
+    val devicePowersOn: Boolean? = null,
+    val screenDamage: Boolean? = null,
+    val caseDamage: Boolean? = null,
+    val moistureSigns: Boolean? = null,
+    val chargerIncluded: Boolean? = null,
+    val powerCableIncluded: Boolean? = null,
+    val carryingCaseIncluded: Boolean? = null,
+    val otherAccessoriesIncluded: Boolean? = null,
+)
+
+data class RepairCompletionChecklistItem(
+    val orderItemId: String,
+    val completed: Boolean?,
+)
+
+data class RepairDeliveryChecklist(
+    val devicePowersOn: Boolean? = null,
+    val basicFunctionsChecked: Boolean? = null,
+    val accessoriesMatched: Boolean? = null,
+    val appearanceReviewed: Boolean? = null,
+    val warrantyCardIssued: Boolean? = null,
 )
 
 data class RepairEstimateItem(
@@ -339,6 +377,7 @@ data class RepairOrderIntake(
     val serialNumber: String? = null,
     val includedAccessories: String = "",
     val intakeNotes: String = "",
+    val checklist: RepairIntakeChecklist? = null,
 )
 
 data class RepairWarranty(

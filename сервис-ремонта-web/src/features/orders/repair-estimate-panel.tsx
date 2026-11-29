@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { Check, Plus, Send, X } from "lucide-react";
+import { Plus, Send } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -7,18 +7,18 @@ import { Select } from "@/components/select";
 
 import { useAuth } from "@/features/auth/auth-context";
 import { hasPermission } from "@/features/auth/staff-access";
+import { RepairEstimateResponsePanel } from "@/features/orders/repair-estimate-response-panel";
 
 import {
   type RepairCatalogItem,
   type RepairDeviceType,
   type RepairEstimate,
   type RepairOrder,
-  reviewRepairEstimate,
   submitRepairEstimate,
 } from "@/lib/api";
 
 const statusLabels: Record<RepairEstimate["status"], string> = {
-  PENDING: "Ожидает телефонного ответа клиента",
+  PENDING: "Ожидает ответа клиента",
   APPROVED: "Подтверждена",
   DECLINED: "Отклонена",
   SUPERSEDED: "Заменена новой версией",
@@ -29,6 +29,19 @@ const typeLabels = {
   SPARE_PART: "Запчасть",
   PRODUCT: "Товар",
 } as const;
+
+const callOutcomeHistoryLabel = (
+  outcome: "APPROVED" | "DECLINED" | "NO_ANSWER" | "CALLBACK_LATER" | undefined,
+) =>
+  outcome === "APPROVED"
+    ? "согласовано по телефону"
+    : outcome === "DECLINED"
+      ? "клиент отказался"
+      : outcome === "NO_ANSWER"
+        ? "клиент не ответил, ремонт на паузе"
+        : outcome === "CALLBACK_LATER"
+          ? "нужно перезвонить позже"
+          : "не записан";
 
 type DraftItem = { catalogItemId: string; quantity: string };
 
@@ -48,8 +61,6 @@ export const RepairEstimatePanel = ({
   const latest = estimates.at(-1);
   const [diagnosis, setDiagnosis] = useState("");
   const [draftItems, setDraftItems] = useState<DraftItem[]>([{ catalogItemId: "", quantity: "1" }]);
-  const [decisionNote, setDecisionNote] = useState("");
-  const [phoneConsentConfirmed, setPhoneConsentConfirmed] = useState(false);
   const activeCatalogItems = catalogItems.filter(
     (item) =>
       item.active &&
@@ -61,29 +72,6 @@ export const RepairEstimatePanel = ({
     isAssignedTechnician &&
     ["ASSIGNED", "IN_PROGRESS"].includes(order.status) &&
     latest?.status !== "PENDING";
-  const review = useMutation({
-    mutationFn: ({
-      estimateId,
-      decision,
-      note,
-    }: {
-      estimateId: string;
-      decision: "APPROVED" | "DECLINED";
-      note?: string;
-    }) => reviewRepairEstimate(token, order.id, estimateId, decision, note),
-    onSuccess: async (_result, variables) => {
-      toast.success(
-        variables.decision === "APPROVED"
-          ? "Мастер записал телефонное согласие клиента. Работы и запчасти закреплены за заявкой."
-          : "Смета отклонена и возвращена на доработку.",
-      );
-      setDecisionNote("");
-      setPhoneConsentConfirmed(false);
-      await onRefresh();
-    },
-    onError: (error) =>
-      toast.error(error instanceof Error ? error.message : "Не удалось обработать смету."),
-  });
   const submit = useMutation({
     mutationFn: () =>
       submitRepairEstimate(token, order.id, {
@@ -94,7 +82,7 @@ export const RepairEstimatePanel = ({
         })),
       }),
     onSuccess: async () => {
-      toast.success("Смета подготовлена. Позвоните клиенту и зафиксируйте его ответ.");
+      toast.success("Смета отправлена клиенту. Ремонт будет ждать явного ответа.");
       setDiagnosis("");
       setDraftItems([{ catalogItemId: "", quantity: "1" }]);
       await onRefresh();
@@ -125,10 +113,6 @@ export const RepairEstimatePanel = ({
   };
 
   const latestPendingEstimate = latest?.status === "PENDING" ? latest : undefined;
-  const canReview =
-    isAssignedTechnician &&
-    latestPendingEstimate &&
-    ["ASSIGNED", "IN_PROGRESS"].includes(order.status);
 
   return (
     <section className="mt-4 rounded-2xl border border-cyan-200/70 bg-cyan-50/60 p-4 dark:border-[#315989] dark:bg-[#0b1a32]">
@@ -139,8 +123,8 @@ export const RepairEstimatePanel = ({
           </p>
           <h3 className="mt-1 text-base font-semibold">Сметы ремонта</h3>
           <p className="mt-1 max-w-2xl text-xs leading-5 text-slate-600 dark:text-slate-300">
-            Мастер согласует первоначальную и дополнительную смету с клиентом по телефону и отмечает
-            ответ здесь. Фактические дополнительные работы фиксируются отдельным актом.
+            Клиент отвечает в личном кабинете. Если ответа нет в течение часа, администратор
+            связывается с ним по телефону; до согласования ремонт остаётся на паузе.
           </p>
         </div>
         <span className="rounded-full border border-cyan-200 bg-white px-3 py-1 text-xs font-semibold text-cyan-900 dark:border-[#315989] dark:bg-[#102342] dark:text-cyan-100">
@@ -149,65 +133,12 @@ export const RepairEstimatePanel = ({
       </div>
 
       {latestPendingEstimate && (
-        <div className="mt-4 rounded-xl border border-amber-200 bg-white p-4 dark:border-amber-900 dark:bg-slate-950">
-          <p className="text-sm font-semibold">
-            Смета №{latestPendingEstimate.version} ожидает телефонного согласования мастером с
-            клиентом.
-          </p>
-          {canReview && (
-            <>
-              <label className="mt-3 flex items-start gap-2 text-xs leading-5">
-                <input
-                  type="checkbox"
-                  checked={phoneConsentConfirmed}
-                  onChange={(event) => setPhoneConsentConfirmed(event.target.checked)}
-                  className="mt-1 size-4 shrink-0 accent-emerald-600"
-                />
-                Клиент подтвердил этот состав и сумму по телефону (или сообщил об отказе).
-              </label>
-              <label className="mt-3 grid gap-1 text-xs font-medium">
-                Комментарий к решению (необязательно)
-                <textarea
-                  value={decisionNote}
-                  onChange={(event) => setDecisionNote(event.target.value)}
-                  maxLength={500}
-                  rows={2}
-                  className="rounded-lg border border-slate-200 bg-white p-3 text-sm font-normal dark:border-slate-700 dark:bg-slate-900"
-                />
-              </label>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  disabled={review.isPending || !phoneConsentConfirmed}
-                  onClick={() =>
-                    review.mutate({
-                      estimateId: latestPendingEstimate.id,
-                      decision: "APPROVED",
-                      note: decisionNote.trim() || undefined,
-                    })
-                  }
-                  className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-emerald-600 px-4 text-sm font-semibold text-white disabled:opacity-50"
-                >
-                  <Check size={16} aria-hidden="true" /> Подтвердить смету
-                </button>
-                <button
-                  type="button"
-                  disabled={review.isPending || !phoneConsentConfirmed}
-                  onClick={() =>
-                    review.mutate({
-                      estimateId: latestPendingEstimate.id,
-                      decision: "DECLINED",
-                      note: decisionNote.trim() || undefined,
-                    })
-                  }
-                  className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-rose-200 px-4 text-sm font-semibold text-rose-700 disabled:opacity-50 dark:border-rose-900 dark:text-rose-300"
-                >
-                  <X size={16} aria-hidden="true" /> Вернуть мастеру на доработку
-                </button>
-              </div>
-            </>
-          )}
-        </div>
+        <RepairEstimateResponsePanel
+          order={order}
+          estimate={latestPendingEstimate}
+          token={token}
+          onRefresh={onRefresh}
+        />
       )}
 
       {estimates.length > 0 && (
@@ -254,9 +185,11 @@ export const RepairEstimatePanel = ({
                   Итого: {estimate.totalRub.toLocaleString("ru-RU")} ₽
                 </strong>
               </div>
-              {estimate.responseMethod === "PHONE" && (
+              {(estimate.responseMethod === "PHONE" ||
+                estimate.responseMethod === "CUSTOMER_PORTAL") && (
                 <p className="mt-2 text-xs font-medium text-emerald-700 dark:text-emerald-300">
-                  Ответ клиента зафиксирован мастером по телефону
+                  Ответ клиента зафиксирован{" "}
+                  {estimate.responseMethod === "PHONE" ? "по телефону" : "в личном кабинете"}
                   {estimate.respondedAt
                     ? ` · ${new Date(estimate.respondedAt).toLocaleString("ru-RU")}`
                     : ""}
@@ -266,6 +199,11 @@ export const RepairEstimatePanel = ({
               {estimate.customerResponseNote && (
                 <p className="mt-2 rounded-lg bg-slate-50 p-3 text-xs text-slate-600 dark:bg-slate-900 dark:text-slate-300">
                   Комментарий к решению: {estimate.customerResponseNote}
+                </p>
+              )}
+              {estimate.callHistory && estimate.callHistory.length > 0 && (
+                <p className="mt-2 text-xs text-slate-500">
+                  Последний звонок: {callOutcomeHistoryLabel(estimate.callHistory.at(-1)?.outcome)}
                 </p>
               )}
             </li>

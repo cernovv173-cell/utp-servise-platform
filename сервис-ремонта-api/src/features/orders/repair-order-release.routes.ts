@@ -22,6 +22,11 @@ import {
   calculateServiceBonusEligibleRub,
   canViewRepairOrder,
 } from "./order-policy.js";
+import {
+  isRepairCompletionChecklistComplete,
+  isRepairDeliveryChecklistComplete,
+  isRepairIntakeChecklistComplete,
+} from "./repair-checklists.js";
 import { getRepairFollowUpScheduledAt } from "./repair-follow-up-policy.js";
 import { isActiveOnsiteRepairOrder } from "./repair-visit-policy.js";
 import { assertWorkActApproved } from "./repair-work-act.shared.js";
@@ -125,13 +130,36 @@ export const createRepairOrderReleaseRouter = (
       }
       const intake = await database.repairOrderIntake.findUnique({
         where: { orderId },
-        select: { conditionSummary: true },
+        select: { conditionSummary: true, checklist: true },
       });
-      if (!intake?.conditionSummary.trim()) {
+      if (
+        !intake ||
+        (!intake.conditionSummary.trim() &&
+          !isRepairIntakeChecklistComplete(intake.checklist))
+      ) {
         throw new HttpError(
           409,
           "INTAKE_REQUIRED",
           "Перед выдачей заполните акт приёма и укажите состояние устройства.",
+        );
+      }
+      if (
+        !isRepairCompletionChecklistComplete(
+          order.completionChecklist,
+          order.items.map(({ id }) => id),
+        )
+      ) {
+        throw new HttpError(
+          409,
+          "COMPLETION_CHECKLIST_REQUIRED",
+          "Перед выдачей отметьте для каждой позиции, выполнена работа или нет.",
+        );
+      }
+      if (!isRepairDeliveryChecklistComplete(order.deliveryChecklist)) {
+        throw new HttpError(
+          409,
+          "DELIVERY_CHECKLIST_REQUIRED",
+          "Перед выдачей заполните все пункты проверки устройства.",
         );
       }
       const repairSubtotalRub =
@@ -234,13 +262,36 @@ export const createRepairOrderReleaseRouter = (
         }
         const intake = await transaction.repairOrderIntake.findUnique({
           where: { orderId },
-          select: { conditionSummary: true },
+          select: { conditionSummary: true, checklist: true },
         });
-        if (!intake?.conditionSummary.trim()) {
+        if (
+          !intake ||
+          (!intake.conditionSummary.trim() &&
+            !isRepairIntakeChecklistComplete(intake.checklist))
+        ) {
           throw new HttpError(
             409,
             "INTAKE_REQUIRED",
             "Перед выдачей заполните акт приёма и укажите состояние устройства.",
+          );
+        }
+        if (
+          !isRepairCompletionChecklistComplete(
+            order.completionChecklist,
+            order.items.map(({ id }) => id),
+          )
+        ) {
+          throw new HttpError(
+            409,
+            "COMPLETION_CHECKLIST_REQUIRED",
+            "Перед выдачей отметьте для каждой позиции, выполнена работа или нет.",
+          );
+        }
+        if (!isRepairDeliveryChecklistComplete(order.deliveryChecklist)) {
+          throw new HttpError(
+            409,
+            "DELIVERY_CHECKLIST_REQUIRED",
+            "Перед выдачей заполните все пункты проверки устройства.",
           );
         }
 

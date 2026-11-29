@@ -69,6 +69,7 @@ internal fun RepairOrderCard(
     runAction: RunAction,
     onChat: (String) -> Unit,
     onReview: (String) -> Unit,
+    isAdminAssistant: Boolean = false,
 ) {
     val context = LocalContext.current
     var showAssignment by remember { mutableStateOf(false) }
@@ -186,7 +187,7 @@ internal fun RepairOrderCard(
                         }
                     }
                 }
-                RepairEstimateSection(order, role, token, catalogItems, currentUserId, runAction)
+                RepairEstimateSection(order, role, token, catalogItems, currentUserId, runAction, isAdminAssistant)
                 RepairWorkActSection(order, role, token, catalogItems, currentUserId, runAction)
                 RepairVisitWorkflow(order, role, currentUserId, token, runAction)
                 RepairDeadlineSection(order, role, currentUserId, token, runAction)
@@ -454,7 +455,7 @@ internal fun RepairOrderCard(
         )
     }
     if (showPaperwork) {
-        OrderPaperworkDialog(order, role, currentUserId, token, runAction) { showPaperwork = false }
+        OrderPaperworkDialog(order, role, currentUserId, token, runAction, isAdminAssistant) { showPaperwork = false }
     }
     if (showReleaseDialog) {
         RepairOrderReleaseDialog(order, token, runAction) { showReleaseDialog = false }

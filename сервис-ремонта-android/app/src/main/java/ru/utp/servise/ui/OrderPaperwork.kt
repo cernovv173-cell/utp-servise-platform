@@ -32,8 +32,44 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ru.utp.servise.data.ApiClient
+import ru.utp.servise.data.RepairCompletionChecklistItem
+import ru.utp.servise.data.RepairDeliveryChecklist
+import ru.utp.servise.data.RepairIntakeChecklist
 import ru.utp.servise.data.RepairOrder
 import ru.utp.servise.data.statusLabel
+
+private data class ChecklistField<T>(
+    val label: String,
+    val yesLabel: String,
+    val noLabel: String,
+    val value: (T) -> Boolean?,
+    val update: (T, Boolean?) -> T,
+)
+
+private val intakeChecklistFields = listOf(
+    ChecklistField<RepairIntakeChecklist>("Устройство включается", "Да", "Нет", { it.devicePowersOn }, { checklist, value -> checklist.copy(devicePowersOn = value) }),
+    ChecklistField("Повреждения экрана", "Есть", "Нет", { it.screenDamage }, { checklist, value -> checklist.copy(screenDamage = value) }),
+    ChecklistField("Повреждения корпуса", "Есть", "Нет", { it.caseDamage }, { checklist, value -> checklist.copy(caseDamage = value) }),
+    ChecklistField("Следы влаги или окисления", "Есть", "Нет", { it.moistureSigns }, { checklist, value -> checklist.copy(moistureSigns = value) }),
+    ChecklistField("Зарядное устройство", "Передано", "Не передано", { it.chargerIncluded }, { checklist, value -> checklist.copy(chargerIncluded = value) }),
+    ChecklistField("Кабель питания", "Передан", "Не передан", { it.powerCableIncluded }, { checklist, value -> checklist.copy(powerCableIncluded = value) }),
+    ChecklistField("Сумка или чехол", "Переданы", "Не переданы", { it.carryingCaseIncluded }, { checklist, value -> checklist.copy(carryingCaseIncluded = value) }),
+    ChecklistField("Другие аксессуары", "Переданы", "Не переданы", { it.otherAccessoriesIncluded }, { checklist, value -> checklist.copy(otherAccessoriesIncluded = value) }),
+)
+
+private val deliveryChecklistFields = listOf(
+    ChecklistField<RepairDeliveryChecklist>("Устройство включается", "Да", "Нет", { it.devicePowersOn }, { checklist, value -> checklist.copy(devicePowersOn = value) }),
+    ChecklistField("Основные функции проверены", "Да", "Нет", { it.basicFunctionsChecked }, { checklist, value -> checklist.copy(basicFunctionsChecked = value) }),
+    ChecklistField("Комплектность сверена с актом приёма", "Да", "Нет", { it.accessoriesMatched }, { checklist, value -> checklist.copy(accessoriesMatched = value) }),
+    ChecklistField("Внешнее состояние проверено", "Да", "Нет", { it.appearanceReviewed }, { checklist, value -> checklist.copy(appearanceReviewed = value) }),
+    ChecklistField("Гарантийный талон выдан", "Да", "Нет", { it.warrantyCardIssued }, { checklist, value -> checklist.copy(warrantyCardIssued = value) }),
+)
+
+private fun Boolean?.checklistMark(): String = when (this) {
+    true -> "[x] Да   [ ] Нет"
+    false -> "[ ] Да   [x] Нет"
+    null -> "[ ] Да   [ ] Нет — не отмечено"
+}
 
 @Composable
 internal fun OrderPaperworkDialog(
@@ -42,6 +78,7 @@ internal fun OrderPaperworkDialog(
     currentUserId: String,
     token: String,
     runAction: RunAction,
+    isAdminAssistant: Boolean = false,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -49,23 +86,46 @@ internal fun OrderPaperworkDialog(
     val includeIntakeAct =
         !(order.visitScenarioVersion > 0 && order.repairLocation == "CUSTOMER_ADDRESS")
     val canEdit =
-        (role == "ADMIN" && order.status == "REQUESTED") ||
+        (role == "ADMIN" && !isAdminAssistant && order.status == "REQUESTED") ||
             (role == "TECHNICIAN" &&
                 order.technicianId == currentUserId &&
                 order.status in listOf("ASSIGNED", "IN_PROGRESS"))
-    val legacySummary = listOf(
-        "Передняя сторона" to intake?.frontCondition,
-        "Задняя сторона" to intake?.backCondition,
-        "Левая сторона" to intake?.leftCondition,
-        "Правая сторона" to intake?.rightCondition,
-    ).mapNotNull { (label, value) -> value?.takeIf(String::isNotBlank)?.let { "$label: $it" } }
-        .joinToString("\n")
-    var conditionSummary by remember(order.id) {
-        mutableStateOf(intake?.conditionSummary?.takeIf(String::isNotBlank) ?: legacySummary)
-    }
     var serial by remember(order.id) { mutableStateOf(intake?.serialNumber.orEmpty()) }
-    var accessories by remember(order.id) { mutableStateOf(intake?.includedAccessories.orEmpty()) }
-    var notes by remember(order.id) { mutableStateOf(intake?.intakeNotes.orEmpty()) }
+    var intakeChecklist by remember(order.id) {
+        mutableStateOf(intake?.checklist ?: RepairIntakeChecklist())
+    }
+    var completionChecklist by remember(order.id) {
+        mutableStateOf(order.items.map { item ->
+            order.completionChecklist.firstOrNull { it.orderItemId == item.id }
+                ?: RepairCompletionChecklistItem(item.id, null)
+        })
+    }
+    var deliveryChecklist by remember(order.id) {
+        mutableStateOf(order.deliveryChecklist ?: RepairDeliveryChecklist())
+    }
+    val isAssignedTechnician = role == "TECHNICIAN" && order.technicianId == currentUserId
+    val canEditReport = ((role == "ADMIN" && !isAdminAssistant) || isAssignedTechnician) &&
+        order.status in listOf("ASSIGNED", "IN_PROGRESS", "READY_FOR_PICKUP")
+    val canEditDelivery = ((role == "ADMIN" && !isAdminAssistant) || isAssignedTechnician) &&
+        order.status == "READY_FOR_PICKUP"
+    val intakeComplete = listOf(
+        intakeChecklist.devicePowersOn,
+        intakeChecklist.screenDamage,
+        intakeChecklist.caseDamage,
+        intakeChecklist.moistureSigns,
+        intakeChecklist.chargerIncluded,
+        intakeChecklist.powerCableIncluded,
+        intakeChecklist.carryingCaseIncluded,
+        intakeChecklist.otherAccessoriesIncluded,
+    ).all { it != null }
+    val reportComplete = completionChecklist.isNotEmpty() && completionChecklist.all { it.completed != null }
+    val deliveryComplete = listOf(
+        deliveryChecklist.devicePowersOn,
+        deliveryChecklist.basicFunctionsChecked,
+        deliveryChecklist.accessoriesMatched,
+        deliveryChecklist.appearanceReviewed,
+        deliveryChecklist.warrantyCardIssued,
+    ).all { it != null }
     val pdfLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/pdf"),
     ) { uri ->
@@ -82,9 +142,9 @@ internal fun OrderPaperworkDialog(
                                     "Дата приёма: ${order.createdAt.take(10)}",
                                     "Серийный номер: ${serial.ifBlank { "—" }}",
                                     "Заявленная неисправность: ${order.problem}",
-                                    "Состояние устройства: ${conditionSummary.ifBlank { "Не указано" }}",
-                                    "Комплектность: ${accessories.ifBlank { "—" }}",
-                                    "Примечания: ${notes.ifBlank { "—" }}",
+                                ) + intakeChecklistFields.map { field ->
+                                    "${field.label}: ${field.value(intakeChecklist).checklistMark()}"
+                                } + listOf(
                                     "Подпись клиента: ____________________    Представитель сервиса: ____________________",
                                 ),
                             ),
@@ -103,6 +163,25 @@ internal fun OrderPaperworkDialog(
                                 "${item.name} · ${item.quantity} шт. × ${item.unitPriceRub} ₽ = " +
                                     "${item.quantity.toLong() * item.unitPriceRub} ₽"
                             } + "Подпись клиента: ____________________    Представитель сервиса: ____________________",
+                        ),
+                    )
+                    add(
+                        OrderPaperworkPdfSection(
+                            "Отчёт о ремонте",
+                            listOf("Клиент: ${order.customerName}", "Устройство: ${order.deviceType}") +
+                                order.items.map { item ->
+                                    val completed = completionChecklist
+                                        .firstOrNull { it.orderItemId == item.id }?.completed
+                                    "${item.name} × ${item.quantity}: ${completed.checklistMark()}"
+                                } + "Подпись мастера: ____________________    Подпись клиента: ____________________",
+                        ),
+                    )
+                    add(
+                        OrderPaperworkPdfSection(
+                            "Проверка перед выдачей",
+                            deliveryChecklistFields.map { field ->
+                                "${field.label}: ${field.value(deliveryChecklist).checklistMark()}"
+                            } + "Подпись представителя сервиса: ____________________    Подпись клиента: ____________________",
                         ),
                     )
                     val warranty = order.warranty
@@ -163,18 +242,16 @@ internal fun OrderPaperworkDialog(
                 }
                 if (includeIntakeAct) {
                     Text("Акт приёма-передачи", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = UtpBlue)
-                    if (canEdit) {
-                        OutlinedTextField(
-                            value = conditionSummary,
-                            onValueChange = { conditionSummary = it.take(2000) },
-                            label = { Text("Состояние и видимые повреждения") },
-                            modifier = Modifier.fillMaxWidth(),
-                            minLines = 3,
-                            maxLines = 6,
-                            shape = RoundedCornerShape(12.dp),
+                    Text("Отметьте по каждой строке один вариант. Фотографии и свободные заметки не используются.", fontSize = 11.sp, color = UtpMuted)
+                    intakeChecklistFields.forEach { field ->
+                        RepairChecklistChoiceRow(
+                            label = field.label,
+                            value = field.value(intakeChecklist),
+                            yesLabel = field.yesLabel,
+                            noLabel = field.noLabel,
+                            enabled = canEdit,
+                            onChange = { value -> intakeChecklist = field.update(intakeChecklist, value) },
                         )
-                    } else {
-                        Text(conditionSummary.ifBlank { "Состояние не указано" }, fontSize = 13.sp, color = UtpMuted)
                     }
                     if (canEdit) {
                         OutlinedTextField(
@@ -184,45 +261,22 @@ internal fun OrderPaperworkDialog(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp),
                         )
-                        OutlinedTextField(
-                            accessories,
-                            { accessories = it },
-                            label = { Text("Комплектность / аксессуары") },
-                            modifier = Modifier.fillMaxWidth(),
-                            minLines = 2,
-                            shape = RoundedCornerShape(12.dp),
-                        )
-                        OutlinedTextField(
-                            notes,
-                            { notes = it },
-                            label = { Text("Примечания") },
-                            modifier = Modifier.fillMaxWidth(),
-                            minLines = 2,
-                            shape = RoundedCornerShape(12.dp),
-                        )
                         Button(
                             onClick = {
                                 runAction({
-                                    ApiClient.saveOrderIntake(
+                                    ApiClient.saveOrderIntakeChecklist(
                                         token,
                                         order.id,
-                                        conditionSummary,
                                         serial,
-                                        accessories,
-                                        notes,
+                                        intakeChecklist,
                                     )
                                 }) { onDismiss() }
                             },
-                            enabled = conditionSummary.trim().length >= 2,
+                            enabled = intakeComplete,
                             modifier = Modifier.fillMaxWidth(),
-                        ) { Text("Сохранить акт") }
+                        ) { Text("Сохранить акт приёма") }
                     } else {
                         Text("Серийный номер: ${intake?.serialNumber ?: "—"}", color = UtpMuted)
-                        Text(
-                            "Комплектность: ${intake?.includedAccessories?.ifBlank { "—" } ?: "—"}",
-                            color = UtpMuted,
-                        )
-                        Text("Примечания: ${intake?.intakeNotes?.ifBlank { "—" } ?: "—"}", color = UtpMuted)
                     }
                 }
 
@@ -238,6 +292,65 @@ internal fun OrderPaperworkDialog(
                     )
                 }
                 Text("Клиент: ${order.customerName}", color = UtpMuted, fontSize = 12.sp)
+
+                Text("Отчёт о ремонте", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = UtpBlue)
+                if (order.items.isEmpty()) {
+                    Text("Сначала добавьте работы или материалы в заявку.", color = UtpMuted, fontSize = 12.sp)
+                } else {
+                    order.items.forEachIndexed { index, item ->
+                        val checklistItem = completionChecklist.getOrNull(index)
+                        RepairChecklistChoiceRow(
+                            label = "${item.name} · ${item.quantity} шт.",
+                            value = checklistItem?.completed,
+                            yesLabel = "Сделано",
+                            noLabel = "Не сделано",
+                            enabled = canEditReport,
+                            onChange = { value ->
+                                if (checklistItem != null) {
+                                    completionChecklist = completionChecklist.toMutableList().also {
+                                        it[index] = checklistItem.copy(completed = value)
+                                    }
+                                }
+                            },
+                        )
+                    }
+                    if (canEditReport) {
+                        Button(
+                            onClick = {
+                                runAction({ ApiClient.saveRepairCompletionChecklist(token, order.id, completionChecklist) }) {
+                                    Toast.makeText(context, "Отчёт о ремонте сохранён.", Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                            enabled = reportComplete,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text("Сохранить отчёт о ремонте") }
+                    }
+                }
+
+                if (order.status == "READY_FOR_PICKUP") {
+                    Text("Проверка перед выдачей", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = UtpBlue)
+                    deliveryChecklistFields.forEach { field ->
+                        RepairChecklistChoiceRow(
+                            label = field.label,
+                            value = field.value(deliveryChecklist),
+                            yesLabel = field.yesLabel,
+                            noLabel = field.noLabel,
+                            enabled = canEditDelivery,
+                            onChange = { value -> deliveryChecklist = field.update(deliveryChecklist, value) },
+                        )
+                    }
+                    if (canEditDelivery) {
+                        Button(
+                            onClick = {
+                                runAction({ ApiClient.saveRepairDeliveryChecklist(token, order.id, deliveryChecklist) }) {
+                                    Toast.makeText(context, "Чек-лист выдачи сохранён.", Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                            enabled = deliveryComplete,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text("Сохранить чек-лист выдачи") }
+                    }
+                }
 
                 order.warranty?.let { warranty ->
                     Text(
