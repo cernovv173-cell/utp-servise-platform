@@ -15,7 +15,7 @@ export type RepairReceiptOrderDetails = Pick<
 >;
 
 export type RepairReceiptContext = {
-  company?: Pick<CompanyInfo, "name" | "address">;
+  company?: Pick<CompanyInfo, "name" | "address" | "requisites">;
   administratorName?: string | null;
 };
 
@@ -104,6 +104,7 @@ export const getRepairReceiptDocumentModel = (
     customerAddress: order.address.trim() || "Не указан в заявке",
     serviceName: context.company?.name.trim() || "ЕНОТ СЕРВИС",
     serviceAddress: context.company?.address.trim() || "Не указан в настройках сервиса",
+    companyRequisites: context.company?.requisites.trim() || "",
     technicianName: order.assignedTechnician?.displayName.trim() || "Не назначен",
     administratorName: context.administratorName?.trim() || "",
     deviceDescription,

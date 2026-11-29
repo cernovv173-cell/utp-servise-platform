@@ -10,6 +10,16 @@ role-specific login requests remain accepted for compatibility. MAX stores the s
 separately from the user-role enum and does not create employee accounts; the additive
 `20261125190000_staff_login_audience` migration keeps older login requests compatible.
 
+## Service requisites for repair documents
+
+Administrators and staff authorized for `company_settings` can update the service requisites with
+`PUT /admin/company/requisites` and `{ "requisites": "..." }`. The value is stored separately in
+`AppSetting` and returned by public `GET /about`; if it has not been saved separately yet, the API
+continues to read the legacy `company_info.requisites` value. No schema migration is required. The
+web administration page keeps this editor separate from general company information and prints the
+saved text on internal repair calculation documents. This endpoint does not connect a cash register,
+fiscalize payments, or create a fiscal QR code.
+
 ## Technician profiles
 
 Signed-in users can open a technician card from a repair order. Technicians can edit their own name,

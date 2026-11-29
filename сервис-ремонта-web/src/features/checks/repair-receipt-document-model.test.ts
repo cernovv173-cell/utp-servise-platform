@@ -77,6 +77,7 @@ describe("repair receipt document", () => {
       deviceDescription: "Ноутбук · Lenovo · ThinkPad",
       customerAddress: "г. Пушкино, ул. Лесная, д. 12, кв. 8",
       technicianName: "Сергей Мастер",
+      companyRequisites: "",
       warranty: null,
     });
 
@@ -85,6 +86,7 @@ describe("repair receipt document", () => {
     expect(html).toContain("Оплата ещё не зарегистрирована.");
     expect(html).toContain("Талон ещё не сформирован");
     expect(html).not.toContain('class="warranty-certificate"');
+    expect(html).not.toContain('class="requisites"');
     expect(html).not.toContain("Дата оплаты:");
   });
 
@@ -130,7 +132,11 @@ describe("repair receipt document", () => {
   it("includes service, customer, technician, administrator, and signature details in print", () => {
     const receipt = makeReceipt();
     const html = buildRepairReceiptPrintHtml(order, receipt, {
-      company: { name: "ЕНОТ СЕРВИС", address: "г. Пушкино, ул. Сервисная, д. 4" },
+      company: {
+        name: "ЕНОТ СЕРВИС",
+        address: "г. Пушкино, ул. Сервисная, д. 4",
+        requisites: "ООО «ЕНОТ СЕРВИС»\nИНН 5000000000\nОГРН 1205000000000",
+      },
       administratorName: "Владимир Администратор",
     });
 
@@ -141,13 +147,33 @@ describe("repair receipt document", () => {
     expect(html).toContain("Администратор сервиса");
     expect(html).toContain("Подпись");
     expect(html).toContain("Анна Клиентова");
+    expect(html).toContain("Реквизиты сервиса");
+    expect(html).toContain("ООО «ЕНОТ СЕРВИС»<br>ИНН 5000000000<br>ОГРН 1205000000000");
+    expect(html).not.toContain("QR-код");
+  });
+
+  it("escapes requisites before including them in the printed document", () => {
+    const html = buildRepairReceiptPrintHtml(order, makeReceipt(), {
+      company: {
+        name: "ЕНОТ СЕРВИС",
+        address: "г. Пушкино, ул. Сервисная, д. 4",
+        requisites: "<script>alert('x')</script>",
+      },
+    });
+
+    expect(html).toContain("&lt;script&gt;alert(&#39;x&#39;)&lt;/script&gt;");
+    expect(html).not.toContain("<script>alert");
   });
 
   it("includes the issued warranty as a separate printable certificate", () => {
     const warrantedOrder = { ...order, warranty };
     const receipt = makeReceipt({ paymentStatus: "PAID" });
     const context = {
-      company: { name: "ЕНОТ СЕРВИС", address: "г. Пушкино, ул. Сервисная, д. 4" },
+      company: {
+        name: "ЕНОТ СЕРВИС",
+        address: "г. Пушкино, ул. Сервисная, д. 4",
+        requisites: "",
+      },
       administratorName: "Владимир Администратор",
     };
     const document = getRepairReceiptDocumentModel(warrantedOrder, receipt, context);

@@ -88,6 +88,12 @@ export const buildRepairReceiptPrintHtml = (
         </div>
       </section>`
     : '<section class="warranty-not-issued"><h2>Гарантийный талон</h2><p>Талон ещё не сформирован. Он появится после выдачи заказа.</p></section>';
+  const requisitesSection = document.companyRequisites
+    ? `<section class="requisites" aria-label="Реквизиты сервиса">
+        <h2>Реквизиты сервиса</h2>
+        <p>${escapeHtml(document.companyRequisites).replace(/\r?\n/gu, "<br>")}</p>
+      </section>`
+    : "";
 
   return `<!doctype html>
 <html lang="ru">
@@ -107,6 +113,9 @@ export const buildRepairReceiptPrintHtml = (
       .meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 12px; margin: 12px 0; }
       .meta p, .payment-details p { margin: 0; overflow-wrap: anywhere; }
       .meta-label { display: block; color: #555; font-size: 9px; }
+      .requisites { margin-top: 10px; padding: 8px; border: 1px solid #bbb; break-inside: avoid; }
+      .requisites h2 { margin: 0 0 4px; }
+      .requisites p { margin: 0; overflow-wrap: anywhere; }
       h2 { margin: 14px 0 4px; font-size: 12px; }
       .item { padding: 7px 0; border-bottom: 1px dashed #aaa; break-inside: avoid; }
       .item-name { display: block; overflow-wrap: anywhere; }
@@ -148,6 +157,7 @@ export const buildRepairReceiptPrintHtml = (
         <p><span class="meta-label">Мастер</span>${escapeHtml(document.technicianName)}</p>
         <p><span class="meta-label">Устройство</span>${escapeHtml(document.deviceDescription)}</p>
       </section>
+      ${requisitesSection}
       <section aria-label="Позиции расчёта">
         <h2>Работы и материалы</h2>
         ${itemRows}

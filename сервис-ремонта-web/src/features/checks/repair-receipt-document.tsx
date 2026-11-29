@@ -168,6 +168,18 @@ export const RepairReceiptDocument = ({
           </div>
         </dl>
 
+        {document.companyRequisites && (
+          <section
+            aria-label="Реквизиты сервиса"
+            className="mt-4 rounded-xl border border-slate-200 p-4 dark:border-slate-700"
+          >
+            <h4 className="text-sm font-semibold">Реквизиты сервиса</h4>
+            <p className="mt-2 text-sm leading-6 whitespace-pre-wrap text-slate-600 dark:text-slate-300">
+              {document.companyRequisites}
+            </p>
+          </section>
+        )}
+
         <div className="mt-3 border-t border-slate-100 pt-3 text-sm dark:border-slate-800">
           <p className="font-medium">Статус: {document.statusLabel}</p>
           {document.isPaid ? (

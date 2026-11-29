@@ -40,7 +40,7 @@ export const CompanyAdmin = () => {
       address: String(form.get("address")),
       hours: String(form.get("hours")),
       socials,
-      requisites: String(form.get("requisites")),
+      requisites: query.data?.company.requisites ?? "",
       mediaUrls: lines(form.get("mediaUrls")),
     });
   };
@@ -130,15 +130,6 @@ export const CompanyAdmin = () => {
               name="socials"
               rows={3}
               defaultValue={company.socials.map((item) => `${item.label} | ${item.url}`).join("\n")}
-              className="rounded-lg border border-slate-200 bg-white p-3 font-normal dark:border-slate-700 dark:bg-slate-950"
-            />
-          </label>
-          <label className="grid gap-1.5 text-sm font-medium md:col-span-2">
-            Реквизиты
-            <textarea
-              name="requisites"
-              rows={3}
-              defaultValue={company.requisites}
               className="rounded-lg border border-slate-200 bg-white p-3 font-normal dark:border-slate-700 dark:bg-slate-950"
             />
           </label>

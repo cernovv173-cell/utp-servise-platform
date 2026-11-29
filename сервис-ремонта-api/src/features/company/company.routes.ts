@@ -54,6 +54,12 @@ const companyInfoSchema = z
   })
   .strict();
 
+const COMPANY_REQUISITES_SETTING_KEY = "company_requisites";
+const companyRequisitesSchema = z.string().trim().max(2000);
+const companyRequisitesUpdateSchema = z
+  .object({ requisites: companyRequisitesSchema })
+  .strict();
+
 const defaultCompanyInfo: z.infer<typeof companyInfoSchema> = {
   name: "ЕНОТ СЕРВИС",
   description: "Ремонт компьютеров и ноутбуков.",
@@ -73,14 +79,48 @@ export const createCompanyRouter = (database: DatabaseClient): Router => {
   const requireAuth = createRequireAuth(database);
 
   router.get("/about", async (_request, response) => {
-    const setting = await database.appSetting.findUnique({
-      where: { key: "company_info" },
-    });
+    const [setting, requisitesSetting] = await Promise.all([
+      database.appSetting.findUnique({ where: { key: "company_info" } }),
+      database.appSetting.findUnique({
+        where: { key: COMPANY_REQUISITES_SETTING_KEY },
+      }),
+    ]);
     const parsed = companyInfoSchema.safeParse(setting?.value);
+    const requisites = companyRequisitesSchema.safeParse(
+      requisitesSetting?.value,
+    );
+    const company = parsed.success ? parsed.data : defaultCompanyInfo;
     response.json({
-      company: parsed.success ? parsed.data : defaultCompanyInfo,
+      company: {
+        ...company,
+        requisites: requisites.success ? requisites.data : company.requisites,
+      },
     });
   });
+
+  router.put(
+    "/admin/company/requisites",
+    requireAuth,
+    requireStaffPermission("company_settings"),
+    validateRequest({ body: companyRequisitesUpdateSchema }),
+    async (_request, response) => {
+      const { requisites } = (
+        response.locals.input as {
+          readonly body: z.infer<typeof companyRequisitesUpdateSchema>;
+        }
+      ).body;
+      await database.appSetting.upsert({
+        where: { key: COMPANY_REQUISITES_SETTING_KEY },
+        create: {
+          key: COMPANY_REQUISITES_SETTING_KEY,
+          value: requisites as Prisma.InputJsonValue,
+        },
+        update: { value: requisites as Prisma.InputJsonValue },
+      });
+      response.set("Cache-Control", "no-store");
+      response.json({ requisites });
+    },
+  );
 
   router.get("/company/order-intake", async (_request, response) => {
     response.set("Cache-Control", "no-store");

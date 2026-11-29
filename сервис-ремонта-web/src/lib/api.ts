@@ -1751,6 +1751,12 @@ export const updateCompany = (token: string, company: CompanyInfo) =>
     body: JSON.stringify(company),
   });
 
+export const updateCompanyRequisites = (token: string, requisites: string) =>
+  apiRequest<{ requisites: string }>("/admin/company/requisites", token, {
+    method: "PUT",
+    body: JSON.stringify({ requisites }),
+  });
+
 export const getRepairOrderIntake = (signal?: AbortSignal) =>
   apiRequest<RepairOrderIntakeSettings>("/company/order-intake", null, {
     signal,
