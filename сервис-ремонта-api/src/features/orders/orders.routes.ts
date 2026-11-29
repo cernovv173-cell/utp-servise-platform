@@ -24,6 +24,7 @@ import { scheduleMaxRepairNotification } from "../max/max-notifications.js";
 import {
   sendRepairOrderNotification,
   sendRepairOrderNotificationForId,
+  sendPushNotification,
 } from "../notifications/push-notifications.js";
 import { awardReferralForFirstPaidRepair } from "../referrals/referral-rewards.js";
 import {
@@ -49,6 +50,7 @@ import {
   createRepairOrderWithinTransaction,
 } from "./repair-order-intake.js";
 import { createRepairOrderReleaseRouter } from "./repair-order-release.routes.js";
+import { createRepairArrivalEtaRouter } from "./repair-arrival-eta.routes.js";
 import { createRepairReviewRequestRouter } from "./repair-review-request.routes.js";
 import { createRepairTechnicianCompletionRouter } from "./repair-technician-completion.routes.js";
 import {
@@ -261,6 +263,15 @@ const orderDetails = (role: UserRole) => ({
   deadlineChanges: {
     orderBy: { createdAt: "desc" as const },
     include: { actor: { select: { id: true, displayName: true } } },
+  },
+  chat: {
+    select: {
+      messages: {
+        orderBy: { createdAt: "desc" as const },
+        take: 1,
+        select: { senderId: true, createdAt: true },
+      },
+    },
   },
   photos: {
     orderBy: { createdAt: "asc" as const },
@@ -511,6 +522,12 @@ export const createOrdersRouter = (database: DatabaseClient): Router => {
         user.id,
         "Создана новая заявка на ремонт.",
       );
+      await sendPushNotification(database, [user.id], {
+        title: "Заявка принята",
+        body: `Мы получили заявку ${order.serviceNumber}. Этапы ремонта появятся в её карточке.`,
+        data: { type: "repair_order_update", orderId: order.id },
+        androidTag: `repair-order-${order.id}`,
+      });
       response.status(201).json({ order });
     },
   );
@@ -2282,6 +2299,7 @@ export const createOrdersRouter = (database: DatabaseClient): Router => {
   );
 
   router.use(createRepairOrderReleaseRouter(database));
+  router.use(createRepairArrivalEtaRouter(database));
   router.use(createRepairVisitRouter(database));
   router.use(createRepairTechnicianCompletionRouter(database));
   router.use(createRepairReviewRequestRouter(database));

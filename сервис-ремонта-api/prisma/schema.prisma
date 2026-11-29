@@ -452,6 +452,7 @@ model RepairOrder {
   additionalPhone             String?                        @map("additional_phone") @db.VarChar(32)
   additionalInfo              String?                        @map("additional_info") @db.VarChar(500)
   preferredAt                 DateTime?                      @map("preferred_at") @db.Timestamptz(3)
+  technicianArrivalEtaAt      DateTime?                      @map("technician_arrival_eta_at") @db.Timestamptz(3)
   expectedCompletionAt        DateTime?                      @map("expected_completion_at") @db.Timestamptz(3)
   redeemBonuses               Boolean                        @default(false) @map("redeem_bonuses")
   bonusDiscountRub            Int                            @default(0) @map("bonus_discount_rub")

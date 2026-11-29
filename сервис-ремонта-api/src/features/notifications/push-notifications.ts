@@ -241,6 +241,7 @@ export const sendRepairOrderNotification = async (
         title,
         body,
         data: { type: "repair_order_update", orderId: order.id },
+        androidTag: `repair-order-${order.id}`,
       },
     );
   } catch {
