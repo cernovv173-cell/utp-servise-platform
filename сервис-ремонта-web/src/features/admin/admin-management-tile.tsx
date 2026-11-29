@@ -1,0 +1,52 @@
+import { Link } from "@tanstack/react-router";
+import type { LucideIcon } from "lucide-react";
+
+import { SectionCard } from "@/components/app-shell";
+
+export type AdminManagementRoute =
+  | "/admin/overview"
+  | "/admin/analytics"
+  | "/admin/schedule"
+  | "/admin/customers"
+  | "/admin/procurement"
+  | "/admin/shop-orders"
+  | "/advertising"
+  | "/admin/apk"
+  | "/admin/offers"
+  | "/admin/staff"
+  | "/admin/loyalty"
+  | "/admin/company"
+  | "/admin/feedback"
+  | "/admin/salary-reports"
+  | "/news";
+
+export const AdminManagementTile = ({
+  to,
+  title,
+  description,
+  icon: Icon,
+}: {
+  to: AdminManagementRoute;
+  title: string;
+  description: string;
+  icon: LucideIcon;
+}) => (
+  <Link
+    to={to}
+    className="group block rounded-2xl focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none"
+  >
+    <SectionCard className="flex aspect-square flex-col items-start justify-between !p-3 transition group-hover:-translate-y-0.5 group-hover:shadow-md sm:!p-4">
+      <span className="grid size-9 place-items-center rounded-xl bg-blue-50 text-blue-700 sm:size-10 sm:rounded-2xl dark:bg-[#17264b] dark:text-cyan-200">
+        <Icon size={21} aria-hidden="true" />
+      </span>
+      <span className="block w-full min-w-0">
+        <span className="line-clamp-2 block text-sm leading-5 font-semibold group-hover:text-blue-700 sm:text-base dark:group-hover:text-cyan-200">
+          {title}
+        </span>
+        <span className="mt-1 line-clamp-2 block text-[11px] leading-4 text-slate-500 sm:text-xs dark:text-slate-400">
+          {description}
+        </span>
+      </span>
+    </SectionCard>
+  </Link>
+);

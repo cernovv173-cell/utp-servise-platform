@@ -1,7 +1,5 @@
-import { Link } from "@tanstack/react-router";
 import {
   Building2,
-  ChevronRight,
   FileSpreadsheet,
   FileText,
   Gift,
@@ -12,23 +10,15 @@ import {
   UserCog,
 } from "lucide-react";
 
-import { SectionCard } from "@/components/app-shell";
-
 import { useAuth } from "@/features/auth/auth-context";
 import { hasPermission, isFullAdministrator } from "@/features/auth/staff-access";
 
 import type { StaffPermission } from "@/lib/api";
 
+import { type AdminManagementRoute, AdminManagementTile } from "./admin-management-tile";
+
 const adminTools: Array<{
-  to:
-    | "/admin/apk"
-    | "/admin/offers"
-    | "/admin/staff"
-    | "/admin/loyalty"
-    | "/admin/company"
-    | "/admin/feedback"
-    | "/admin/salary-reports"
-    | "/news";
+  to: AdminManagementRoute;
   title: string;
   description: string;
   icon: LucideIcon;
@@ -114,35 +104,17 @@ export const AdminToolLinks = () => {
           Здесь показаны инструменты, разрешённые этому сотруднику.
         </p>
       </div>
-      <SectionCard>
-        <ul className="-my-3 divide-y divide-slate-100 dark:divide-slate-800">
-          {availableTools.map(({ to, title, description, icon: Icon }) => (
-            <li key={to}>
-              <Link
-                to={to}
-                className="group flex items-center gap-3 rounded-lg py-3 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none"
-              >
-                <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-700 dark:bg-[#17264b] dark:text-cyan-200">
-                  <Icon size={18} aria-hidden="true" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-semibold group-hover:text-blue-700 dark:group-hover:text-cyan-200">
-                    {title}
-                  </span>
-                  <span className="block truncate text-xs text-slate-500 dark:text-slate-400">
-                    {description}
-                  </span>
-                </span>
-                <ChevronRight
-                  size={18}
-                  aria-hidden="true"
-                  className="shrink-0 text-slate-400 transition group-hover:translate-x-0.5"
-                />
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </SectionCard>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+        {availableTools.map(({ to, title, description, icon }) => (
+          <AdminManagementTile
+            key={to}
+            to={to}
+            title={title}
+            description={description}
+            icon={icon}
+          />
+        ))}
+      </div>
     </section>
   );
 };

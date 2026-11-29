@@ -1,4 +1,3 @@
-import { Link } from "@tanstack/react-router";
 import {
   Activity,
   CalendarDays,
@@ -10,20 +9,13 @@ import {
   Users,
 } from "lucide-react";
 
-import { SectionCard } from "@/components/app-shell";
-
 import { useAuth } from "@/features/auth/auth-context";
 import { hasPermission } from "@/features/auth/staff-access";
 
+import { type AdminManagementRoute, AdminManagementTile } from "./admin-management-tile";
+
 const managementSections: Array<{
-  to:
-    | "/admin/overview"
-    | "/admin/schedule"
-    | "/admin/customers"
-    | "/admin/procurement"
-    | "/admin/shop-orders"
-    | "/admin/analytics"
-    | "/advertising";
+  to: AdminManagementRoute;
   title: string;
   description: string;
   icon: LucideIcon;
@@ -97,25 +89,15 @@ export const AdminSectionLinks = () => {
           Показаны разделы, доступные по назначенным правам.
         </p>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {availableSections.map(({ to, title, description, icon: Icon }) => (
-          <Link
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+        {availableSections.map(({ to, title, description, icon }) => (
+          <AdminManagementTile
             key={to}
             to={to}
-            className="group block rounded-2xl focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none"
-          >
-            <SectionCard className="flex min-h-24 items-center gap-3 transition group-hover:-translate-y-0.5 group-hover:shadow-md">
-              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-700 dark:bg-[#17264b] dark:text-cyan-200">
-                <Icon size={19} aria-hidden="true" />
-              </span>
-              <span>
-                <span className="block font-semibold">{title}</span>
-                <span className="mt-1 block text-xs leading-5 text-slate-500 dark:text-slate-400">
-                  {description}
-                </span>
-              </span>
-            </SectionCard>
-          </Link>
+            title={title}
+            description={description}
+            icon={icon}
+          />
         ))}
       </div>
     </section>
