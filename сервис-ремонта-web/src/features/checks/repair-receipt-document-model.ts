@@ -1,6 +1,6 @@
 import { repairDeviceTypeLabel } from "@/features/catalog/catalog-model";
 
-import type { CompanyInfo, RepairOrder, RepairReceipt } from "@/lib/api";
+import type { CompanyInfo, RepairOrder, RepairReceipt, RepairWarranty } from "@/lib/api";
 
 export type RepairReceiptOrderDetails = Pick<
   RepairOrder,
@@ -11,6 +11,7 @@ export type RepairReceiptOrderDetails = Pick<
   | "address"
   | "repairLocation"
   | "assignedTechnician"
+  | "warranty"
 >;
 
 export type RepairReceiptContext = {
@@ -32,6 +33,52 @@ export const formatRepairReceiptRubles = (amount: number) => `${amount.toLocaleS
 
 export const formatRepairReceiptDateTime = (value: string) =>
   new Date(value).toLocaleString("ru-RU", { dateStyle: "short", timeStyle: "short" });
+
+const formatWarrantyDate = (value: string) => {
+  const date = value.slice(0, 10);
+  const [year, month, day] = date.split("-");
+  return /^\d{4}-\d{2}-\d{2}$/u.test(date) ? `${day}.${month}.${year}` : date;
+};
+
+const formatWarrantyDuration = (days: number) => {
+  if (days === 365 || days === 366) return "1 год";
+
+  const remainder100 = days % 100;
+  const remainder10 = days % 10;
+  const unit =
+    remainder100 >= 11 && remainder100 <= 14
+      ? "дней"
+      : remainder10 === 1
+        ? "день"
+        : remainder10 >= 2 && remainder10 <= 4
+          ? "дня"
+          : "дней";
+  return `${days} ${unit}`;
+};
+
+const buildWarrantyDocument = (
+  warranty: RepairWarranty | null | undefined,
+  order: RepairReceiptOrderDetails,
+) => {
+  if (!warranty) return null;
+
+  return {
+    number: warranty.warrantyNumber,
+    customerName: warranty.customerName,
+    deviceDescription: [
+      repairDeviceTypeLabel(warranty.deviceType),
+      order.deviceBrand?.trim(),
+      order.deviceModel?.trim(),
+    ]
+      .filter(Boolean)
+      .join(" · "),
+    repairSummary: warranty.repairSummary.trim() || "Работы указаны в заявке.",
+    durationLabel: formatWarrantyDuration(warranty.warrantyDays),
+    issuedAtLabel: formatWarrantyDate(warranty.issuedAt),
+    expiresAtLabel: formatWarrantyDate(warranty.expiresAt),
+    terms: warranty.terms.trim() || "Условия гарантии не указаны.",
+  };
+};
 
 export const getRepairReceiptDocumentModel = (
   order: RepairReceiptOrderDetails,
@@ -73,6 +120,7 @@ export const getRepairReceiptDocumentModel = (
       isPaid && receipt.paymentMethod
         ? repairReceiptPaymentMethodLabels[receipt.paymentMethod]
         : null,
+    warranty: buildWarrantyDocument(order.warranty, order),
   };
 };
 

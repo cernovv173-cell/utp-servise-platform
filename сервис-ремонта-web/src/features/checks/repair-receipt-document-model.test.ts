@@ -29,6 +29,19 @@ const order = {
   | "assignedTechnician"
 >;
 
+const warranty = {
+  id: "warranty-1",
+  orderId: "order-1",
+  warrantyNumber: "W-2026-001",
+  customerName: "Анна Клиентова",
+  deviceType: "LAPTOP",
+  repairSummary: "Замена батареи",
+  warrantyDays: 365,
+  terms: "На выполненные работы и установленную батарею.",
+  issuedAt: "2026-11-29T08:00:00.000Z",
+  expiresAt: "2027-11-29T00:00:00.000Z",
+} satisfies NonNullable<RepairOrder["warranty"]>;
+
 const makeReceipt = (overrides: Partial<RepairReceipt> = {}): RepairReceipt => ({
   id: "receipt-1",
   receiptNumber: "DOC-SRV-2026-001",
@@ -64,11 +77,14 @@ describe("repair receipt document", () => {
       deviceDescription: "Ноутбук · Lenovo · ThinkPad",
       customerAddress: "г. Пушкино, ул. Лесная, д. 12, кв. 8",
       technicianName: "Сергей Мастер",
+      warranty: null,
     });
 
     const html = buildRepairReceiptPrintHtml(order, receipt);
     expect(html).toContain("Предварительный расчёт");
     expect(html).toContain("Оплата ещё не зарегистрирована.");
+    expect(html).toContain("Талон ещё не сформирован");
+    expect(html).not.toContain('class="warranty-certificate"');
     expect(html).not.toContain("Дата оплаты:");
   });
 
@@ -125,5 +141,31 @@ describe("repair receipt document", () => {
     expect(html).toContain("Администратор сервиса");
     expect(html).toContain("Подпись");
     expect(html).toContain("Анна Клиентова");
+  });
+
+  it("includes the issued warranty as a separate printable certificate", () => {
+    const warrantedOrder = { ...order, warranty };
+    const receipt = makeReceipt({ paymentStatus: "PAID" });
+    const context = {
+      company: { name: "ЕНОТ СЕРВИС", address: "г. Пушкино, ул. Сервисная, д. 4" },
+      administratorName: "Владимир Администратор",
+    };
+    const document = getRepairReceiptDocumentModel(warrantedOrder, receipt, context);
+    const html = buildRepairReceiptPrintHtml(warrantedOrder, receipt, context);
+
+    expect(document.warranty).toMatchObject({
+      number: "W-2026-001",
+      durationLabel: "1 год",
+      issuedAtLabel: "29.11.2026",
+      expiresAtLabel: "29.11.2027",
+      repairSummary: "Замена батареи",
+    });
+    expect(html).toContain('class="warranty-certificate"');
+    expect(html).toContain("Гарантийный талон");
+    expect(html).toContain("W-2026-001");
+    expect(html).toContain("Условия гарантии");
+    expect(html).toContain("На выполненные работы и установленную батарею.");
+    expect(html).toContain("Владимир Администратор");
+    expect(html).toContain("break-before: page");
   });
 });

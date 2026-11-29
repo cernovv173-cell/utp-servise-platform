@@ -54,6 +54,40 @@ export const buildRepairReceiptPrintHtml = (
   const administratorName = document.administratorName
     ? `<strong>${escapeHtml(document.administratorName)}</strong>`
     : '<span class="signature-line"></span>';
+  const warrantySection = document.warranty
+    ? `<section class="warranty-certificate" aria-label="Гарантийный талон">
+        <p class="brand">${escapeHtml(document.serviceName)}</p>
+        <h1>Гарантийный талон</h1>
+        <p class="document-number">№ талона: <strong>${escapeHtml(document.warranty.number)}</strong></p>
+        <section class="meta" aria-label="Сведения о гарантийном ремонте">
+          <p><span class="meta-label">Сервисный номер</span><strong>${escapeHtml(document.serviceNumber)}</strong></p>
+          <p><span class="meta-label">Клиент</span>${escapeHtml(document.warranty.customerName)}</p>
+          <p><span class="meta-label">Адрес клиента</span>${escapeHtml(document.customerAddress)}</p>
+          <p><span class="meta-label">Сервис</span>${escapeHtml(document.serviceName)} · ${escapeHtml(document.serviceAddress)}</p>
+          <p><span class="meta-label">Устройство</span>${escapeHtml(document.warranty.deviceDescription)}</p>
+          <p><span class="meta-label">Мастер</span>${escapeHtml(document.technicianName)}</p>
+          <p><span class="meta-label">Выполненные работы</span>${escapeHtml(document.warranty.repairSummary)}</p>
+          <p><span class="meta-label">Срок гарантии</span>${escapeHtml(document.warranty.durationLabel)}</p>
+          <p><span class="meta-label">Талон выдан</span>${escapeHtml(document.warranty.issuedAtLabel)}</p>
+          <p><span class="meta-label">Действует до</span><strong>${escapeHtml(document.warranty.expiresAtLabel)}</strong></p>
+        </section>
+        <h2>Условия гарантии</h2>
+        <p class="warranty-terms">${escapeHtml(document.warranty.terms)}</p>
+        <div class="signatures">
+          <div class="signature">
+            <strong>Администратор сервиса</strong>
+            <p>${document.administratorName ? administratorName : "Ф.И.О.: __________________________"}</p>
+            <p class="signature-line"></p>
+            <p class="signature-caption">Подпись</p>
+          </div>
+          <div class="signature">
+            <strong>Клиент: ${escapeHtml(document.warranty.customerName)}</strong>
+            <p class="signature-line"></p>
+            <p class="signature-caption">Подпись</p>
+          </div>
+        </div>
+      </section>`
+    : '<section class="warranty-not-issued"><h2>Гарантийный талон</h2><p>Талон ещё не сформирован. Он появится после выдачи заказа.</p></section>';
 
   return `<!doctype html>
 <html lang="ru">
@@ -89,6 +123,11 @@ export const buildRepairReceiptPrintHtml = (
       .signature { min-width: 0; }
       .signature-line { display: block; min-height: 22px; border-bottom: 1px solid #555; }
       .signature-caption { margin-top: 4px; color: #444; font-size: 9px; }
+      .warranty-certificate { margin-top: 24px; padding-top: 14px; border-top: 2px solid #222; break-before: page; page-break-before: always; }
+      .warranty-certificate .meta { margin-bottom: 10px; }
+      .warranty-certificate h2 { margin-top: 12px; }
+      .warranty-terms { white-space: pre-wrap; overflow-wrap: anywhere; }
+      .warranty-not-issued { margin-top: 14px; padding: 8px; border-top: 1px solid #bbb; color: #444; font-size: 10px; }
       footer { margin-top: 14px; padding-top: 8px; border-top: 1px solid #bbb; color: #444; font-size: 9px; }
       @media print { main { max-width: none; } }
     </style>
@@ -133,6 +172,7 @@ export const buildRepairReceiptPrintHtml = (
           <p class="signature-caption">Подпись</p>
         </div>
       </section>
+      ${warrantySection}
       <footer>Внутренний документ сервиса. Не является фискальным кассовым чеком; если по расчёту требуется кассовый чек, он выдаётся отдельно.</footer>
     </main>
   </body>

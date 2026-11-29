@@ -205,6 +205,53 @@ export const RepairReceiptDocument = ({
           </div>
         </section>
 
+        {document.warranty ? (
+          <section
+            aria-label="Гарантийный талон"
+            className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 dark:border-emerald-900 dark:bg-emerald-950/30"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <p className="text-xs font-semibold tracking-wide text-emerald-800 uppercase dark:text-emerald-300">
+                  Гарантийный талон
+                </p>
+                <h4 className="mt-1 font-semibold">№ {document.warranty.number}</h4>
+              </div>
+              <p className="text-sm font-medium">
+                {document.warranty.durationLabel} · до {document.warranty.expiresAtLabel}
+              </p>
+            </div>
+            <dl className="mt-3 grid gap-x-5 gap-y-2 text-sm sm:grid-cols-2">
+              <div>
+                <dt className="text-xs text-slate-500 dark:text-slate-400">Клиент</dt>
+                <dd className="mt-0.5 font-medium">{document.warranty.customerName}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-slate-500 dark:text-slate-400">Устройство</dt>
+                <dd className="mt-0.5 font-medium">{document.warranty.deviceDescription}</dd>
+              </div>
+              <div className="sm:col-span-2">
+                <dt className="text-xs text-slate-500 dark:text-slate-400">Работы</dt>
+                <dd className="mt-0.5 font-medium">{document.warranty.repairSummary}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-slate-500 dark:text-slate-400">Выдан</dt>
+                <dd className="mt-0.5 font-medium">{document.warranty.issuedAtLabel}</dd>
+              </div>
+              <div className="sm:col-span-2">
+                <dt className="text-xs text-slate-500 dark:text-slate-400">Условия гарантии</dt>
+                <dd className="mt-0.5 font-medium whitespace-pre-wrap">
+                  {document.warranty.terms}
+                </dd>
+              </div>
+            </dl>
+          </section>
+        ) : (
+          <p className="mt-4 rounded-xl border border-slate-200 p-4 text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">
+            Гарантийный талон ещё не сформирован. Он появится после выдачи заказа.
+          </p>
+        )}
+
         <p className="mt-4 border-t border-slate-100 pt-3 text-xs leading-5 text-slate-500 dark:border-slate-800 dark:text-slate-400">
           Внутренний документ сервиса. Не является фискальным кассовым чеком; если по расчёту
           требуется кассовый чек, он выдаётся отдельно. Подписи на распечатке ставятся вручную.
