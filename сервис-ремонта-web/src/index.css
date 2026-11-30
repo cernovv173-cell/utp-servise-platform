@@ -689,3 +689,48 @@ html[data-theme="dark"] .app-card:hover {
     opacity: 0.4;
   }
 }
+
+/* Portalled dialogs render outside the page shell, so give them the same dark foreground. */
+html[data-theme="dark"] body {
+  color: #f8fafc;
+}
+
+html[data-theme="dark"] :is(input, textarea, select)[class*="dark:bg-"] {
+  color: #f8fafc;
+}
+
+html[data-theme="dark"] :is(input, textarea)[class*="dark:bg-"]::placeholder {
+  color: #cbd5e1;
+  opacity: 1;
+}
+
+@media screen {
+  html[data-theme="dark"]
+    :is(
+      [class*="dark:bg-"]
+        :is(
+          [class~="text-black"],
+          [class*="text-slate-"],
+          [class*="text-gray-"],
+          [class*="text-zinc-"],
+          [class*="text-neutral-"],
+          [class*="text-stone-"]
+        ),
+      [class*="dark:bg-"]:is(
+        [class~="text-black"],
+        [class*="text-slate-"],
+        [class*="text-gray-"],
+        [class*="text-zinc-"],
+        [class*="text-neutral-"],
+        [class*="text-stone-"]
+      )
+    ):not([class*="dark:text-"]):not([class*="print:text-"]):not(
+      [class*="bg-white"]:not([class*="dark:bg-"])
+    ):not([class*="bg-slate-50"]:not([class*="dark:bg-"])):not(
+      [class*="bg-gray-50"]:not([class*="dark:bg-"])
+    ):not([class*="bg-zinc-50"]:not([class*="dark:bg-"])):not(
+      [class*="bg-neutral-50"]:not([class*="dark:bg-"])
+    ):not([class*="bg-stone-50"]:not([class*="dark:bg-"])) {
+    color: #f8fafc;
+  }
+}

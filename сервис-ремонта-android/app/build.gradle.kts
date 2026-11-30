@@ -48,7 +48,7 @@ android {
         applicationId = "ru.utp.servise"
         minSdk = 26
         targetSdk = 35
-        versionCode = 122
+        versionCode = 123
         versionName = "1.5.84"
     }
 
