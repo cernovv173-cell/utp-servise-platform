@@ -3,22 +3,16 @@ import { MapPin, PackageOpen, Plus, Sparkles } from "lucide-react";
 
 import { craftItemImageIds } from "@/features/crafts/craft-item-images";
 
-import type { ShopCraftItem, ShopOrder, ShopOrderStatus, ShopProduct } from "@/lib/api";
+import type { ShopCraftItem, ShopOrder, ShopProduct } from "@/lib/api";
 import { getShopCraftImageUrl, getShopProductImageUrl } from "@/lib/api";
 
 import { formatShopRub } from "./shop-format";
+import { getCustomerShopOrderStatusLabel } from "./shop-order-status";
 
 const formatOrderDate = (date: string) =>
   new Intl.DateTimeFormat("ru-RU", { dateStyle: "medium", timeStyle: "short" }).format(
     new Date(date),
   );
-
-const orderStatusLabel: Record<ShopOrderStatus, string> = {
-  PENDING: "Ожидает проверки",
-  CONFIRMED: "Наличие подтверждено",
-  COMPLETED: "Выдан",
-  CANCELLED: "Отменён",
-};
 
 const deliveryAreaLabel: Record<"MOSCOW" | "MOSCOW_REGION", string> = {
   MOSCOW: "Москва",
@@ -29,6 +23,12 @@ const availabilityLabel = (availability: ShopProduct["availability"]) => {
   if (availability === "IN_STOCK") return "Есть в наличии";
   if (availability === "OUT_OF_STOCK") return "Нет в наличии";
   return "Наличие уточнит администратор";
+};
+
+const availabilityClass = (availability: ShopProduct["availability"]) => {
+  if (availability === "IN_STOCK") return "text-emerald-700 dark:text-emerald-300";
+  if (availability === "OUT_OF_STOCK") return "text-rose-600 dark:text-rose-300";
+  return "text-amber-700 dark:text-amber-300";
 };
 
 export const ProductCard = ({
@@ -80,9 +80,7 @@ export const ProductCard = ({
           {product.description}
         </p>
       )}
-      <p
-        className={`mt-2 text-xs font-medium ${product.availability === "OUT_OF_STOCK" ? "text-rose-600 dark:text-rose-300" : "text-emerald-700 dark:text-emerald-300"}`}
-      >
+      <p className={`mt-2 text-xs font-medium ${availabilityClass(product.availability)}`}>
         {availabilityLabel(product.availability)}
       </p>
     </div>
@@ -153,7 +151,9 @@ export const CraftCard = ({
       <p className="mt-2 line-clamp-3 text-sm leading-5 whitespace-pre-wrap text-slate-600 dark:text-slate-300">
         {item.description || "Уникальное изделие ручной работы."}
       </p>
-      <p className="mt-3 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+      <p
+        className={`mt-3 text-xs font-medium ${item.stockQuantity > 0 ? "text-emerald-700 dark:text-emerald-300" : "text-rose-600 dark:text-rose-300"}`}
+      >
         {item.stockQuantity > 0
           ? `Готово сейчас · ${item.stockQuantity} шт.`
           : "Пока нет готовых экземпляров"}
@@ -199,14 +199,7 @@ export const CustomerOrderCard = ({
   onCancelPickup: (orderId: string) => void;
   isResponding: boolean;
 }) => {
-  const deliveryStatus =
-    order.status === "PENDING" && order.deliveryMethod === "COURIER"
-      ? order.deliveryOfferAcceptedAt
-        ? "Условия доставки приняты"
-        : order.deliveryFeeRub !== null
-          ? "Нужно согласовать доставку"
-          : "Уточняем доставку"
-      : orderStatusLabel[order.status];
+  const deliveryStatus = getCustomerShopOrderStatusLabel(order);
   const areaName = order.deliveryArea ? deliveryAreaLabel[order.deliveryArea] : null;
 
   return (

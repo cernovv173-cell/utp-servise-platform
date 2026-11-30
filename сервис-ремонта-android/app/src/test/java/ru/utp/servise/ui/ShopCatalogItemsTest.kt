@@ -36,12 +36,80 @@ class ShopCatalogItemsTest {
         assertEquals(CustomerShopTab.CART, resolveCustomerShopTab("CART"))
     }
 
-    private fun craft(id: String, title: String, isPublished: Boolean) = CraftItem(
+    @Test
+    fun `catalog filters by kind availability and description`() {
+        val catalog = combineShopCatalog(
+            products = listOf(
+                ShopProduct("usb", "Зарядка", 200, "IN_STOCK", description = "USB-C адаптер"),
+                ShopProduct("out", "Чехол", 300, "OUT_OF_STOCK"),
+                ShopProduct("check", "Аккумулятор", 500, "ADMIN_CONFIRMATION_REQUIRED"),
+            ),
+            crafts = listOf(
+                craft(id = "craft", title = "Брелок", isPublished = true, stockQuantity = 2),
+            ),
+        )
+
+        assertEquals(
+            listOf("Зарядка"),
+            filterShopCatalog(catalog, ShopCatalogFilters(query = "usb-c")).map(ShopCatalogEntry::title),
+        )
+        assertEquals(
+            listOf("Брелок"),
+            filterShopCatalog(
+                catalog,
+                ShopCatalogFilters(kind = ShopCatalogKindFilter.HANDMADE),
+            ).map(ShopCatalogEntry::title),
+        )
+        assertEquals(
+            listOf("Чехол"),
+            filterShopCatalog(
+                catalog,
+                ShopCatalogFilters(availability = ShopCatalogAvailabilityFilter.OUT_OF_STOCK),
+            ).map(ShopCatalogEntry::title),
+        )
+        assertEquals(
+            listOf("Аккумулятор"),
+            filterShopCatalog(
+                catalog,
+                ShopCatalogFilters(availability = ShopCatalogAvailabilityFilter.CHECK_REQUIRED),
+            ).map(ShopCatalogEntry::title),
+        )
+    }
+
+    @Test
+    fun `catalog sorts by price and keeps alphabetic tie order`() {
+        val catalog = combineShopCatalog(
+            products = listOf(
+                ShopProduct("high", "Чехол", 300, "IN_STOCK"),
+                ShopProduct("low", "Кабель", 100, "IN_STOCK"),
+            ),
+            crafts = listOf(craft(id = "craft", title = "Брелок", isPublished = true, priceRub = 100)),
+        )
+
+        assertEquals(
+            listOf("Брелок", "Кабель", "Чехол"),
+            filterShopCatalog(catalog, ShopCatalogFilters(sort = ShopCatalogSort.PRICE_ASC))
+                .map(ShopCatalogEntry::title),
+        )
+        assertEquals(
+            listOf("Чехол", "Брелок", "Кабель"),
+            filterShopCatalog(catalog, ShopCatalogFilters(sort = ShopCatalogSort.PRICE_DESC))
+                .map(ShopCatalogEntry::title),
+        )
+    }
+
+    private fun craft(
+        id: String,
+        title: String,
+        isPublished: Boolean,
+        stockQuantity: Int = 1,
+        priceRub: Int = 300,
+    ) = CraftItem(
         id = id,
         title = title,
         description = "Описание",
-        priceRub = 300,
-        stockQuantity = 1,
+        priceRub = priceRub,
+        stockQuantity = stockQuantity,
         imageObjectId = null,
         isPublished = isPublished,
         customOrderAvailable = false,

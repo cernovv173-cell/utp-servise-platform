@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -47,23 +46,6 @@ import ru.utp.servise.data.StaffMember
 import ru.utp.servise.data.readShopCart
 import ru.utp.servise.data.observeShopCart
 import ru.utp.servise.data.saveShopCart
-
-private fun shopPrice(amount: Int): String =
-    "${java.text.NumberFormat.getIntegerInstance(java.util.Locale("ru", "RU")).format(amount)} ₽"
-
-private fun shopOrderStatus(status: String): String = when (status) {
-    "PENDING" -> "Ожидает подтверждения"
-    "CONFIRMED" -> "Наличие подтверждено"
-    "COMPLETED" -> "Выдан"
-    "CANCELLED" -> "Отменён"
-    else -> status
-}
-
-private fun productAvailability(availability: String): String = when (availability) {
-    "IN_STOCK" -> "Есть в наличии"
-    "OUT_OF_STOCK" -> "Нет в наличии"
-    else -> "Наличие уточнит администратор"
-}
 
 private data class CustomerShopSnapshot(
     val products: List<ShopProduct>,
@@ -112,11 +94,15 @@ fun CustomerShopScreen(
     var deliveryCity by remember(user.id) { mutableStateOf("Пушкино") }
     var deliveryAddress by remember(user.id) { mutableStateOf("") }
     var deliveryRequestNote by remember(user.id) { mutableStateOf("") }
+    var catalogFilters by remember(user.id) { mutableStateOf(ShopCatalogFilters()) }
     var isSubmittingShopOrder by remember(user.id) { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(true) }
     var loadError by remember { mutableStateOf<String?>(null) }
     var successMessage by remember { mutableStateOf<String?>(null) }
     val catalogItems = remember(products, crafts) { combineShopCatalog(products, crafts) }
+    val visibleCatalogItems = remember(catalogItems, catalogFilters) {
+        filterShopCatalog(catalogItems, catalogFilters)
+    }
 
     DisposableEffect(context, user.id) {
         val stopObserving = observeShopCart(context, user.id) { updatedCart -> cart = updatedCart }
@@ -221,6 +207,17 @@ fun CustomerShopScreen(
         }
 
         if (selectedTab == CustomerShopTab.CATALOG) {
+            if (catalogItems.isNotEmpty()) {
+                ShopCatalogControls(
+                    filters = catalogFilters,
+                    itemCount = catalogItems.size,
+                    visibleCount = visibleCatalogItems.size,
+                    cartCount = cartLines.sumOf { it.quantity },
+                    cartSubtotalLabel = formatShopCurrency(totalRub),
+                    onFiltersChange = { catalogFilters = it },
+                    onOpenCart = { selectedTab = CustomerShopTab.CART },
+                )
+            }
             if (!productsVisible && catalogItems.isNotEmpty()) {
                 Card(
                     shape = RoundedCornerShape(16.dp),
@@ -262,7 +259,17 @@ fun CustomerShopScreen(
                         }
                     }
                 }
-                else -> catalogItems.forEach { entry ->
+                visibleCatalogItems.isEmpty() -> {
+                    Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface)) {
+                        Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("По этим условиям ничего не найдено", fontWeight = FontWeight.SemiBold, color = UtpInk)
+                            TextButton(onClick = { catalogFilters = ShopCatalogFilters() }) {
+                                Text("Сбросить поиск и фильтры")
+                            }
+                        }
+                    }
+                }
+                else -> visibleCatalogItems.forEach { entry ->
                     when (entry) {
                         is ShopCatalogEntry.Product -> {
                             val product = entry.item
@@ -326,11 +333,18 @@ fun CustomerShopScreen(
                 if (cartLines.isEmpty()) {
                     Text("Добавьте товары, чтобы отправить заказ.", fontSize = 12.sp, color = UtpMuted)
                 } else {
+                    Text(
+                        text = user.phoneNumber?.takeIf { it.isNotBlank() }
+                            ?.let { "Телефон для связи: $it" }
+                            ?: "Добавьте телефон в профиле — он нужен для подтверждения заказа.",
+                        fontSize = 12.sp,
+                        color = UtpMuted,
+                    )
                     cartLines.forEach { line ->
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.weight(1f)) {
                                 Text(line.title, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = UtpInk)
-                                Text(shopPrice(line.unitPriceRub * line.quantity), fontSize = 12.sp, color = UtpMuted)
+                                Text(formatShopCurrency(line.unitPriceRub * line.quantity), fontSize = 12.sp, color = UtpMuted)
                             }
                             OutlinedButton(onClick = { setQuantity(line.key, line.quantity - 1) }) { Text("−") }
                             Text("${line.quantity}", Modifier.padding(horizontal = 8.dp), color = UtpInk)
@@ -362,7 +376,7 @@ fun CustomerShopScreen(
                     )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("Итого", fontWeight = FontWeight.SemiBold, color = UtpInk)
-                        Text(shopPrice(totalRub), fontWeight = FontWeight.Bold, color = UtpInk)
+                        Text(formatShopCurrency(totalRub), fontWeight = FontWeight.Bold, color = UtpInk)
                     }
                     Button(
                         onClick = {
@@ -414,7 +428,7 @@ fun CustomerShopScreen(
                     ) {
                         Text(
                             if (isActionBusy || isSubmittingShopOrder) "Отправляем…"
-                            else "Отправить заказ · ${shopPrice(totalRub)}",
+                            else "Отправить заказ · ${formatShopCurrency(totalRub)}",
                         )
                     }
                     Text(
@@ -475,67 +489,3 @@ fun CustomerShopScreen(
     }
 }
 
-@Composable
-private fun ShopTabButton(
-    label: String,
-    selected: Boolean,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    if (selected) {
-        Button(onClick = onClick, modifier = modifier, shape = RoundedCornerShape(12.dp)) {
-            Text(label, fontSize = 11.sp, maxLines = 1)
-        }
-    } else {
-        OutlinedButton(onClick = onClick, modifier = modifier, shape = RoundedCornerShape(12.dp)) {
-            Text(label, fontSize = 11.sp, maxLines = 1)
-        }
-    }
-}
-
-@Composable
-private fun CustomerShopProductCard(
-    product: ShopProduct,
-    token: String,
-    quantity: Int,
-    onAdd: () -> Unit,
-    onOpenDetails: () -> Unit,
-) {
-    Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surface)) {
-        Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (product.imageObjectIds.isNotEmpty()) {
-                Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    product.imageObjectIds.take(3).forEachIndexed { index, objectId ->
-                        RemoteProjectImage(
-                            objectId = objectId,
-                            token = token,
-                            modifier = Modifier.size(64.dp),
-                            contentDescription = "Фото ${index + 1}: ${product.name}",
-                        )
-                    }
-                }
-            }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("📦", fontSize = 28.sp, modifier = Modifier.padding(end = 12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(product.name, fontWeight = FontWeight.SemiBold, color = UtpInk)
-                    Text(shopPrice(product.unitPriceRub), fontSize = 13.sp, color = UtpMuted, modifier = Modifier.padding(top = 3.dp))
-                    Text(productAvailability(product.availability), fontSize = 11.sp, color = if (product.availability == "OUT_OF_STOCK") androidx.compose.material3.MaterialTheme.colorScheme.error else UtpBlue, modifier = Modifier.padding(top = 3.dp))
-                }
-                if (product.availability == "OUT_OF_STOCK") {
-                    Text("Нет в наличии", fontSize = 11.sp, color = UtpMuted)
-                } else {
-                    Button(onClick = onAdd, shape = RoundedCornerShape(12.dp)) {
-                        Text(if (quantity > 0) "В корзине: $quantity" else "В корзину")
-                    }
-                }
-            }
-            product.description?.takeIf { it.isNotBlank() }?.let {
-                Text(it, fontSize = 12.sp, lineHeight = 18.sp, color = UtpMuted)
-            }
-            TextButton(onClick = onOpenDetails, modifier = Modifier.align(Alignment.Start)) {
-                Text("Подробнее о товаре")
-            }
-        }
-    }
-}

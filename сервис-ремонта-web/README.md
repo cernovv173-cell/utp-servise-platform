@@ -140,11 +140,16 @@ estimate, or pending/confirmed shop order. Completed and cancelled order history
 names and prices after the catalog entry is removed.
 
 The `/shop` storefront presents active catalog products and published handmade goods together in
-one mixed catalog. Selecting a product or handmade item opens its own `/product/$kind/$itemId`
-page with the available photos, description, price, availability, and an add-to-cart action; it uses
-the same account cart as the storefront. Handmade cards carry a label, but there is no separate
-ready-goods tab; both kinds of ready items share one account cart and one order. Repair services and
-spare parts stay outside the shop. The server snapshots item names and prices, rejects a requested
+one mixed catalog. Search matches names and descriptions; customers can filter by item type and
+availability and sort by name or price. Product merchandising categories are not defined in the
+catalog, so the storefront does not invent them. Selecting a product or handmade item opens its own
+`/product/$kind/$itemId` page with the available photos, description, price, availability, and an
+add-to-cart action; it uses the same account cart as the storefront. Handmade cards carry a label,
+but there is no separate ready-goods tab; both kinds of ready items share one account cart and one
+order. The cart opens from its compact catalog button instead of occupying a permanent right-hand
+panel. Checkout shows the customer's profile phone for contact and retains pickup or courier choice
+with manual delivery agreement. Repair services and spare parts stay outside the shop. The server
+snapshots item names and prices, rejects a requested
 quantity above current tracked stock, and creates no order when the cart exceeds that balance. A new
 valid request remains pending; tracked stock is checked and deducted only when an administrator
 confirms it. Untracked products still require the administrator to check availability. Customers can

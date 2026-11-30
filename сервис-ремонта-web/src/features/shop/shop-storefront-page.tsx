@@ -13,7 +13,6 @@ import { CUSTOMER_CATALOG_VISIBILITY_QUERY_KEY } from "@/features/catalog/catalo
 
 import {
   type ShopCraftItem,
-  type ShopOrder,
   type ShopProduct,
   cancelPickupShopOrder,
   createShopOrder,
@@ -31,9 +30,17 @@ import {
   loadShopCart,
   setShopCartQuantity,
 } from "./shop-cart";
-import { combineShopCatalog } from "./shop-catalog";
+import { ShopCartDialog } from "./shop-cart-dialog";
+import {
+  DEFAULT_SHOP_CATALOG_FILTERS,
+  type ShopCatalogFilters,
+  combineShopCatalog,
+  filterShopCatalog,
+} from "./shop-catalog";
+import { ShopCatalogControls } from "./shop-catalog-controls";
 import { type ShopCheckoutLine, ShopCheckoutPanel } from "./shop-checkout-panel";
-import { CraftCard, CustomerOrderCard, ProductCard } from "./shop-storefront-items";
+import { ShopCustomerOrdersSection } from "./shop-customer-orders-section";
+import { CraftCard, ProductCard } from "./shop-storefront-items";
 
 const emptyProducts: ShopProduct[] = [];
 const emptyCrafts: ShopCraftItem[] = [];
@@ -46,6 +53,7 @@ type StoreCartLine = ShopCheckoutLine & {
 const ShopStorefrontPage = () => {
   const { ready, token, user } = useAuth();
   const queryClient = useQueryClient();
+  const [cartOpen, setCartOpen] = useState(false);
   const cartStorageKey = `utp-shop-cart:${user?.id ?? "guest"}`;
   const [cartState, setCartState] = useState(() => ({
     storageKey: cartStorageKey,
@@ -56,6 +64,7 @@ const ShopStorefrontPage = () => {
   const [deliveryCity, setDeliveryCity] = useState("Пушкино");
   const [deliveryAddress, setDeliveryAddress] = useState("");
   const [deliveryRequestNote, setDeliveryRequestNote] = useState("");
+  const [catalogFilters, setCatalogFilters] = useState(DEFAULT_SHOP_CATALOG_FILTERS);
   const productsQuery = useQuery({
     queryKey: ["shop-products"],
     queryFn: ({ signal }) => getShopProducts(signal),
@@ -76,6 +85,10 @@ const ShopStorefrontPage = () => {
   const products = productsQuery.data?.products ?? emptyProducts;
   const crafts = craftsQuery.data?.items ?? emptyCrafts;
   const catalogItems = useMemo(() => combineShopCatalog(products, crafts), [crafts, products]);
+  const visibleCatalogItems = useMemo(
+    () => filterShopCatalog(catalogItems, catalogFilters),
+    [catalogFilters, catalogItems],
+  );
   const isCatalogLoading = productsQuery.isLoading || craftsQuery.isLoading;
   const hasCatalogError = productsQuery.isError || craftsQuery.isError;
   const refreshCatalog = () => {
@@ -173,6 +186,7 @@ const ShopStorefrontPage = () => {
           : {}),
       }),
     onSuccess: () => {
+      setCartOpen(false);
       setCartState({ storageKey: cartStorageKey, cart: {} });
       setCustomerNote("");
       setDeliveryMethod("PICKUP");
@@ -257,7 +271,7 @@ const ShopStorefrontPage = () => {
         </SectionCard>
       )}
 
-      <div className="grid items-start gap-5 lg:grid-cols-[1.4fr_0.8fr]">
+      <div className="grid items-start gap-5">
         <section aria-labelledby="shop-section-heading">
           <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
             <div>
@@ -276,6 +290,17 @@ const ShopStorefrontPage = () => {
               Обновить каталог
             </button>
           </div>
+          {(catalogItems.length > 0 || getShopCartCount(cart) > 0) && (
+            <ShopCatalogControls
+              filters={catalogFilters}
+              onFiltersChange={(filters: ShopCatalogFilters) => setCatalogFilters(filters)}
+              itemCount={catalogItems.length}
+              visibleCount={visibleCatalogItems.length}
+              cartCount={getShopCartCount(cart)}
+              cartSubtotal={cartTotal}
+              onOpenCart={() => setCartOpen(true)}
+            />
+          )}
           {visibilityQuery.data?.productsVisible === false && catalogItems.length > 0 && (
             <SectionCard className="mb-3">
               <p className="text-sm text-slate-600 dark:text-slate-300">
@@ -330,9 +355,24 @@ const ShopStorefrontPage = () => {
               )}
             </SectionCard>
           )}
-          {catalogItems.length > 0 && (
+          {catalogItems.length > 0 && visibleCatalogItems.length === 0 && (
+            <SectionCard className="py-8 text-center">
+              <h3 className="font-semibold">По этим условиям ничего не найдено</h3>
+              <p className="mt-1 text-sm text-slate-500">
+                Измените запрос или сбросьте фильтры каталога.
+              </p>
+              <button
+                type="button"
+                onClick={() => setCatalogFilters(DEFAULT_SHOP_CATALOG_FILTERS)}
+                className="mt-3 min-h-10 rounded-xl px-3 text-sm font-semibold text-blue-700 hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:text-cyan-300 dark:hover:bg-blue-950/40"
+              >
+                Сбросить фильтры
+              </button>
+            </SectionCard>
+          )}
+          {visibleCatalogItems.length > 0 && (
             <div className="grid gap-3 sm:grid-cols-2">
-              {catalogItems.map((entry) =>
+              {visibleCatalogItems.map((entry) =>
                 entry.kind === "PRODUCT" ? (
                   <ProductCard
                     key={`product:${entry.product.id}`}
@@ -371,8 +411,11 @@ const ShopStorefrontPage = () => {
             </Link>
           </SectionCard>
         </section>
+      </div>
 
+      <ShopCartDialog open={cartOpen} onOpenChange={setCartOpen}>
         <ShopCheckoutPanel
+          contactPhone={user?.phoneNumber ?? null}
           lines={cartLines}
           cartCount={getShopCartCount(cart)}
           subtotal={cartTotal}
@@ -393,59 +436,20 @@ const ShopStorefrontPage = () => {
           onSetQuantity={setQuantity}
           onSubmit={() => orderMutation.mutate()}
         />
-      </div>
+      </ShopCartDialog>
 
       {user?.role === "CUSTOMER" && (
-        <section className="mt-8" aria-labelledby="my-shop-orders-heading">
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <h2 id="my-shop-orders-heading" className="text-lg font-semibold">
-              Мои заказы магазина
-            </h2>
-            <button
-              type="button"
-              onClick={() => void customerOrdersQuery.refetch()}
-              className="min-h-9 rounded-lg px-3 text-sm font-medium text-blue-700 hover:bg-blue-50 dark:text-cyan-300 dark:hover:bg-blue-950/40"
-            >
-              Обновить
-            </button>
-          </div>
-          {customerOrdersQuery.isLoading && (
-            <SectionCard>
-              <p className="text-sm text-slate-500">Загружаем заказы…</p>
-            </SectionCard>
-          )}
-          {customerOrdersQuery.isError && (
-            <SectionCard>
-              <p role="alert" className="text-sm text-rose-600">
-                Не удалось загрузить заказы магазина.
-              </p>
-            </SectionCard>
-          )}
-          {!customerOrdersQuery.isLoading &&
-            !customerOrdersQuery.isError &&
-            customerOrdersQuery.data?.orders.length === 0 && (
-              <SectionCard>
-                <p className="text-sm text-slate-500">Пока нет заказов магазина.</p>
-              </SectionCard>
-            )}
-          {customerOrdersQuery.data?.orders.length ? (
-            <div className="grid gap-3 md:grid-cols-2">
-              {customerOrdersQuery.data.orders.map((order: ShopOrder) => (
-                <CustomerOrderCard
-                  key={order.id}
-                  order={order}
-                  onDeliveryResponse={(orderId, accept) =>
-                    deliveryResponseMutation.mutate({ orderId, accept })
-                  }
-                  onCancelPickup={(orderId) => pickupCancellationMutation.mutate({ orderId })}
-                  isResponding={
-                    deliveryResponseMutation.isPending || pickupCancellationMutation.isPending
-                  }
-                />
-              ))}
-            </div>
-          ) : null}
-        </section>
+        <ShopCustomerOrdersSection
+          orders={customerOrdersQuery.data?.orders ?? []}
+          isLoading={customerOrdersQuery.isLoading}
+          isError={customerOrdersQuery.isError}
+          isResponding={deliveryResponseMutation.isPending || pickupCancellationMutation.isPending}
+          onRefresh={() => void customerOrdersQuery.refetch()}
+          onDeliveryResponse={(orderId, accept) =>
+            deliveryResponseMutation.mutate({ orderId, accept })
+          }
+          onCancelPickup={(orderId) => pickupCancellationMutation.mutate({ orderId })}
+        />
       )}
     </>
   );

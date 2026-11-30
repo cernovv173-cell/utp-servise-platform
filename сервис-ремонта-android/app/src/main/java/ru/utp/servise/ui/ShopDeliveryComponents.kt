@@ -117,7 +117,7 @@ internal fun CustomerShopOrderCard(
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Заказ #${order.id.take(8)}", fontWeight = FontWeight.SemiBold, color = UtpInk)
-                Text(customerShopOrderStatus(order.status), color = UtpBlue, fontSize = 12.sp)
+                Text(customerShopOrderStatus(order), color = UtpBlue, fontSize = 12.sp)
             }
             order.items.forEach { item ->
                 Text("${item.name} × ${item.quantity} — ${shopDeliveryPrice(item.quantity * item.unitPriceRub)}", fontSize = 12.sp, color = UtpMuted)
@@ -222,13 +222,5 @@ internal fun AdminShopDeliveryOfferEditor(
     }
 }
 
-private fun customerShopOrderStatus(status: String): String = when (status) {
-    "PENDING" -> "Ожидает подтверждения"
-    "CONFIRMED" -> "Наличие подтверждено"
-    "COMPLETED" -> "Выдан"
-    "CANCELLED" -> "Отменён"
-    else -> status
-}
-
 private fun shopDeliveryPrice(amount: Int): String =
-    "${java.text.NumberFormat.getIntegerInstance(java.util.Locale("ru", "RU")).format(amount)} ₽"
+    formatShopCurrency(amount)

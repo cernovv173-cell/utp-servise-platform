@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { MapPin, Minus, Plus, ShoppingBag, ShoppingCart } from "lucide-react";
 
 import { SectionCard } from "@/components/app-shell";
@@ -17,6 +18,7 @@ export type ShopCheckoutLine = {
 };
 
 export const ShopCheckoutPanel = ({
+  contactPhone,
   lines,
   cartCount,
   subtotal,
@@ -37,6 +39,7 @@ export const ShopCheckoutPanel = ({
   onSetQuantity,
   onSubmit,
 }: {
+  contactPhone: string | null;
   lines: ShopCheckoutLine[];
   cartCount: number;
   subtotal: number;
@@ -57,7 +60,7 @@ export const ShopCheckoutPanel = ({
   onSetQuantity: (key: string, quantity: number) => void;
   onSubmit: () => void;
 }) => (
-  <section aria-labelledby="shop-cart-heading" className="lg:sticky lg:top-24">
+  <section aria-labelledby="shop-cart-heading">
     <SectionCard>
       <div className="flex items-center gap-2">
         <ShoppingCart size={20} className="text-blue-600 dark:text-cyan-300" aria-hidden="true" />
@@ -68,6 +71,32 @@ export const ShopCheckoutPanel = ({
           {cartCount}
         </span>
       </div>
+      {canOrder && lines.length > 0 && (
+        <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm dark:border-slate-700 dark:bg-slate-900/70">
+          <p className="font-semibold">Телефон для связи</p>
+          {contactPhone?.trim() ? (
+            <a
+              href={`tel:${contactPhone.replace(/[^\d+]/g, "")}`}
+              className="mt-1 inline-flex min-h-8 items-center font-medium text-blue-700 underline-offset-2 hover:underline dark:text-cyan-300"
+            >
+              {contactPhone}
+            </a>
+          ) : (
+            <p className="mt-1 text-slate-600 dark:text-slate-300">
+              Добавьте номер в профиле перед оформлением:{" "}
+              <Link
+                to="/account"
+                className="font-semibold text-blue-700 hover:underline dark:text-cyan-300"
+              >
+                открыть профиль
+              </Link>
+            </p>
+          )}
+          <p className="mt-1 text-xs leading-5 text-slate-500">
+            Используем его, чтобы подтвердить наличие и согласовать получение.
+          </p>
+        </div>
+      )}
       {hasUnresolvedCartItems && (
         <p role="alert" className="mt-3 text-sm leading-5 text-rose-600">
           Не все позиции корзины удалось загрузить. Обновите каталог; заказ пока нельзя отправить,
@@ -244,6 +273,7 @@ export const ShopCheckoutPanel = ({
               disabled={
                 busy ||
                 lines.length === 0 ||
+                !contactPhone?.trim() ||
                 hasUnresolvedCartItems ||
                 hasUnavailableItem ||
                 (deliveryMethod === "COURIER" && (!deliveryCity.trim() || !deliveryAddress.trim()))
