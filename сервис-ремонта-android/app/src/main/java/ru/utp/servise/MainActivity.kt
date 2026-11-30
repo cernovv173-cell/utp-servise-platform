@@ -78,9 +78,6 @@ import ru.utp.servise.ui.RunAction
 import ru.utp.servise.ui.UtpBlue
 import ru.utp.servise.ui.UtpPale
 import ru.utp.servise.ui.UtpServiseTheme
-import ru.utp.servise.ui.ThemeMode
-import ru.utp.servise.ui.readThemeMode
-import ru.utp.servise.ui.saveThemeMode
 import ru.utp.servise.data.phoneNumberValidationError
 
 class MainActivity : ComponentActivity() {
@@ -136,7 +133,6 @@ private fun SeasonalThemeHost(
     onRepairReviewRequestNotificationConsumed: () -> Unit,
 ) {
     val context = LocalContext.current
-    var themeMode by remember(context) { mutableStateOf(readThemeMode(context)) }
     var seasonalTheme by remember { mutableStateOf(SeasonalThemeState()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -148,15 +144,10 @@ private fun SeasonalThemeHost(
     LaunchedEffect(context, seasonalTheme.activeSeason) {
         SeasonalLauncherIcon.apply(context, seasonalTheme.activeSeason)
     }
-    UtpServiseTheme(season = seasonalTheme.activeSeason, dark = themeMode.isDark) {
+    UtpServiseTheme(season = seasonalTheme.activeSeason) {
         UtpServiseApp(
             seasonalTheme = seasonalTheme,
             onSeasonalThemeChanged = { seasonalTheme = it },
-            themeMode = themeMode,
-            onThemeModeChanged = { mode ->
-                saveThemeMode(context, mode)
-                themeMode = mode
-            },
             updateCheckTrigger = updateCheckTrigger,
             pendingRepairFollowUpOrderId = pendingRepairFollowUpOrderId,
             onRepairFollowUpNotificationConsumed = onRepairFollowUpNotificationConsumed,
@@ -170,8 +161,6 @@ private fun SeasonalThemeHost(
 private fun UtpServiseApp(
     seasonalTheme: SeasonalThemeState,
     onSeasonalThemeChanged: (SeasonalThemeState) -> Unit,
-    themeMode: ThemeMode,
-    onThemeModeChanged: (ThemeMode) -> Unit,
     updateCheckTrigger: Int,
     pendingRepairFollowUpOrderId: String?,
     onRepairFollowUpNotificationConsumed: () -> Unit,
@@ -499,8 +488,6 @@ private fun UtpServiseApp(
             referralProgram = referralProgram,
             seasonalTheme = seasonalTheme,
             onSeasonalThemeChanged = onSeasonalThemeChanged,
-            themeMode = themeMode,
-            onThemeModeChanged = onThemeModeChanged,
             salary = salary,
             adminChats = adminChats,
             supportChats = supportChats,

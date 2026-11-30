@@ -42,20 +42,20 @@ export const DatePicker = ({
           aria-expanded={open}
           aria-label={ariaLabel}
           className={classNames(
-            "flex min-h-10 w-full items-center justify-between gap-3 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-left text-sm text-neutral-950 shadow-sm outline-none hover:bg-neutral-50 focus-visible:ring-2 focus-visible:ring-neutral-950 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50",
+            "flex min-h-10 w-full items-center justify-between gap-3 rounded-lg border border-[#34497e] bg-[#101a33] px-3 py-2 text-left text-sm text-slate-100 shadow-sm outline-none hover:bg-[#16213f] focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[#070b18] disabled:cursor-not-allowed disabled:opacity-50",
             className,
           )}
           disabled={disabled}
           type="button"
         >
-          <span className={value ? undefined : "text-neutral-500"}>{label}</span>
-          <CalendarDays aria-hidden="true" className="size-4 shrink-0 text-neutral-500" />
+          <span className={value ? undefined : "text-slate-400"}>{label}</span>
+          <CalendarDays aria-hidden="true" className="size-4 shrink-0 text-slate-400" />
         </button>
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content
           align="start"
-          className="z-50 rounded-lg border border-neutral-200 bg-white shadow-lg outline-none"
+          className="z-50 rounded-lg border border-[#34497e] bg-[#101a33] text-slate-100 shadow-lg outline-none"
           sideOffset={6}
         >
           <Calendar

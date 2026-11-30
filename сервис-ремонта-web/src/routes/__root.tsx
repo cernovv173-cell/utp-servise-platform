@@ -50,18 +50,18 @@ const RootComponent = () => {
 
 const RouteError = () => (
   <main className="grid min-h-dvh place-items-center px-6" id="main-content">
-    <section className="max-w-md rounded-3xl border border-neutral-200 bg-white p-8 text-neutral-950 shadow-sm">
+    <section className="max-w-md rounded-3xl border border-[#2c3e6b] bg-[#0c142b] p-8 text-slate-100 shadow-sm">
       <div className="mb-5 flex items-center gap-3 text-lg font-bold">
-        <BrandLogo className="size-12 rounded-xl border border-neutral-200" />
+        <BrandLogo className="size-12 rounded-xl border border-[#2c3e6b]" />
         ЕНОТ СЕРВИС
       </div>
-      <p className="font-mono text-xs tracking-widest text-red-700 uppercase">Ошибка приложения</p>
+      <p className="font-mono text-xs tracking-widest text-red-400 uppercase">Ошибка приложения</p>
       <h1 className="mt-3 text-3xl font-semibold">Не удалось открыть эту страницу.</h1>
-      <p className="mt-3 text-sm leading-6 text-neutral-600">
+      <p className="mt-3 text-sm leading-6 text-slate-400">
         Вернитесь на главную страницу и попробуйте ещё раз.
       </p>
       <Link
-        className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-neutral-950 px-4 text-sm font-semibold text-white"
+        className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-sky-400 px-4 text-sm font-semibold text-[#04121f] hover:bg-sky-300"
         to="/"
       >
         На главную

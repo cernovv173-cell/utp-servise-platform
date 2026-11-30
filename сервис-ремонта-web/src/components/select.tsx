@@ -58,17 +58,17 @@ export const Select = ({
           aria-haspopup="listbox"
           aria-label={ariaLabel}
           className={classNames(
-            "flex min-h-10 w-full items-center justify-between gap-3 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-left text-sm text-neutral-950 shadow-sm outline-none hover:bg-neutral-50 focus-visible:ring-2 focus-visible:ring-neutral-950 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50",
+            "flex min-h-10 w-full items-center justify-between gap-3 rounded-lg border border-[#34497e] bg-[#101a33] px-3 py-2 text-left text-sm text-slate-100 shadow-sm outline-none hover:bg-[#16213f] focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[#070b18] disabled:cursor-not-allowed disabled:opacity-50",
             className,
           )}
           disabled={disabled}
           role="combobox"
           type="button"
         >
-          <span className={selectedOption ? undefined : "text-neutral-500"}>
+          <span className={selectedOption ? undefined : "text-slate-400"}>
             {selectedOption?.label ?? placeholder}
           </span>
-          <span aria-hidden="true" className="text-xs text-neutral-500">
+          <span aria-hidden="true" className="text-xs text-slate-400">
             ▾
           </span>
         </button>
@@ -77,7 +77,7 @@ export const Select = ({
         <Popover.Content
           align="start"
           className={classNames(
-            "z-50 max-h-72 w-[var(--radix-popover-trigger-width)] overflow-y-auto rounded-lg border border-neutral-200 bg-white p-1 text-sm text-neutral-950 shadow-lg outline-none",
+            "z-50 max-h-72 w-[var(--radix-popover-trigger-width)] overflow-y-auto rounded-lg border border-[#34497e] bg-[#101a33] p-1 text-sm text-slate-100 shadow-lg outline-none",
             contentClassName,
           )}
           onOpenAutoFocus={(event) => {
@@ -90,7 +90,7 @@ export const Select = ({
             {options.map((option) => (
               <button
                 aria-selected={option.value === value}
-                className="flex min-h-9 w-full items-center justify-between rounded-md px-3 py-2 text-left outline-none hover:bg-neutral-100 focus:bg-neutral-100 disabled:pointer-events-none disabled:opacity-40 aria-selected:bg-neutral-100 aria-selected:font-medium"
+                className="flex min-h-9 w-full items-center justify-between rounded-md px-3 py-2 text-left outline-none hover:bg-[#1b2748] focus:bg-[#1b2748] disabled:pointer-events-none disabled:opacity-40 aria-selected:bg-[#1b2748] aria-selected:font-medium"
                 disabled={option.disabled}
                 key={option.value}
                 onClick={() => {

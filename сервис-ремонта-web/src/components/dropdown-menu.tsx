@@ -20,7 +20,7 @@ export const DropdownMenuContent = ({
     <DropdownMenuPrimitive.Content
       align={align}
       className={classNames(
-        "z-50 min-w-44 rounded-lg border border-neutral-200 bg-white p-1 text-sm text-neutral-950 shadow-lg outline-none",
+        "z-50 min-w-44 rounded-lg border border-[#34497e] bg-[#101a33] p-1 text-sm text-slate-100 shadow-lg outline-none",
         className,
       )}
       sideOffset={sideOffset}

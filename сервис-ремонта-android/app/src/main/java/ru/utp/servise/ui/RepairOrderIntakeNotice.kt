@@ -23,7 +23,7 @@ internal fun RepairOrderIntakeNotice(
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF4D6)),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF3A2A0B)),
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -31,12 +31,12 @@ internal fun RepairOrderIntakeNotice(
         ) {
             Text(
                 "Приём новых заявок временно приостановлен",
-                color = Color(0xFF51370A),
+                color = Color(0xFFFFD79A),
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
                 "Уже созданные заявки и их статусы остаются доступны.",
-                color = Color(0xFF725A24),
+                color = Color(0xFFE8C98F),
                 fontSize = 13.sp,
                 lineHeight = 19.sp,
             )
