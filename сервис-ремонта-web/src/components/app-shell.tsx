@@ -63,8 +63,8 @@ export const AppShell = ({ active, children }: { active: string; children: React
   return (
     <div className="app-shell min-h-dvh bg-slate-50/45 text-slate-900 dark:bg-transparent dark:text-[#edf2ff] print:bg-white print:text-black">
       <aside className="fixed inset-y-0 left-0 z-20 hidden w-60 flex-col border-r border-slate-200 bg-white px-4 py-6 shadow-sm lg:flex dark:border-[#26365f] dark:bg-[#080e20]/95 dark:shadow-[8px_0_38px_rgba(0,0,0,0.22)] print:hidden">
-        <Link to="/" className="flex items-center gap-3 px-2 text-lg font-bold tracking-tight">
-          <BrandLogo className="size-9 rounded-xl border border-slate-200 shadow-[0_0_24px_rgba(83,121,255,0.22)] dark:border-[#304373]" />
+        <Link to="/" className="flex items-center gap-3 px-2 text-xl font-extrabold tracking-tight">
+          <BrandLogo className="size-11 rounded-xl border border-slate-200 shadow-[0_0_24px_rgba(83,121,255,0.22)] dark:border-[#304373]" />
           ЕНОТ СЕРВИС
         </Link>
         <DesktopSectionNavigation
@@ -89,8 +89,8 @@ export const AppShell = ({ active, children }: { active: string; children: React
       </aside>
       <div className="lg:pl-60">
         <header className="sticky top-0 z-10 flex min-h-16 items-center justify-between border-b border-slate-200/80 bg-white/90 px-4 shadow-sm backdrop-blur md:px-8 dark:border-[#26365f]/80 dark:bg-[#080e20]/85 dark:shadow-[0_8px_32px_rgba(0,0,0,0.14)] print:hidden">
-          <Link to="/" className="flex items-center gap-2 font-bold lg:hidden">
-            <BrandLogo className="size-8 rounded-lg border border-slate-200 shadow-[0_0_18px_rgba(83,121,255,0.22)] dark:border-[#304373]" />
+          <Link to="/" className="flex items-center gap-2 text-lg font-extrabold lg:hidden">
+            <BrandLogo className="size-10 rounded-lg border border-slate-200 shadow-[0_0_18px_rgba(83,121,255,0.22)] dark:border-[#304373]" />
             ЕНОТ СЕРВИС
           </Link>
           <div className="hidden text-xs font-semibold tracking-[0.18em] text-slate-500 uppercase lg:block dark:text-[#91a5d6]">
@@ -153,7 +153,7 @@ export const PageTitle = ({
   <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
     <div>
       {eyebrow && (
-        <p className="mb-2 text-xs font-bold tracking-[0.18em] text-blue-600 uppercase dark:text-[#77e7ff]">
+        <p className="mb-2 text-sm font-bold tracking-[0.18em] text-blue-600 uppercase dark:text-[#77e7ff]">
           {eyebrow}
         </p>
       )}

@@ -426,9 +426,10 @@ raccoon scene from the home banner also appears as a faint shared background beh
 including sign-in. Spring petals,
 summer light glints and autumn leaves retain their seasonal motion; autumn rain runs for 30 minutes
 once per hour. Every season has its own home banner with the service raccoon: spring blossoms, a summer
-garden, autumn leaves, or the winter New Year scene with snowman and tree. Winter also has a few slow
-snowflakes only on the home route. Motion is disabled when the visitor requests reduced motion. Banners
-appear on guest and signed-in home pages.
+garden, autumn leaves, or the winter New Year scene with snowman and tree. Winter adds 100 slow
+snowflakes behind every route. During the first 20 minutes of each local clock hour, 48 additional
+faster diagonal flakes create a blizzard; visitors who request reduced motion do not receive the
+extra moving flakes. Banners appear on guest and signed-in home pages.
 Administrators manage seasonal appearance from the separate “Оформление” tab in the role navigation.
 Four switches enable spring, summer, autumn, or winter at any time; enabling one replaces the previous
 choice, and switching it off disables the seasonal theme. The selection is saved on the server and

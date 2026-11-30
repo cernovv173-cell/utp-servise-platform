@@ -63,8 +63,8 @@ const ResetPasswordPage = () => {
   return (
     <main className="grid min-h-dvh place-items-center bg-slate-50 px-5 py-10 dark:bg-slate-950">
       <section className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-7 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        <Link to="/" className="flex items-center gap-3 text-lg font-bold">
-          <BrandLogo className="size-10 rounded-xl border border-slate-200" />
+        <Link to="/" className="flex items-center gap-3 text-xl font-extrabold">
+          <BrandLogo className="size-12 rounded-xl border border-slate-200" />
           ЕНОТ СЕРВИС
         </Link>
         <h1 className="mt-8 text-2xl font-semibold">Восстановление пароля</h1>

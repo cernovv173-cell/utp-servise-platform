@@ -53,11 +53,11 @@ internal fun BrandHeader(
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BrandLogo(Modifier.size(40.dp))
+        BrandLogo(Modifier.size(48.dp))
         Column(Modifier.weight(1f).padding(start = 10.dp, end = 8.dp)) {
             Text(
                 "ЕНОТ СЕРВИС",
-                fontSize = 14.sp,
+                fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
                 color = UtpInk,
                 maxLines = 1,

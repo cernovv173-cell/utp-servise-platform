@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.google.firebase.FirebaseApp
 import com.google.android.gms.tasks.Tasks
 import com.vk.id.VKID
@@ -555,7 +556,7 @@ private fun LoadingScreen() {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             ru.utp.servise.ui.BrandLogo(Modifier.size(64.dp))
             CircularProgressIndicator(color = UtpBlue)
-            Text("ЕНОТ СЕРВИС", fontWeight = FontWeight.SemiBold)
+            Text("ЕНОТ СЕРВИС", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }

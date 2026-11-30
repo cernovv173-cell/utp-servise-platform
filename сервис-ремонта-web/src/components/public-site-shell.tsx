@@ -80,9 +80,9 @@ export const PublicSiteShell = ({ children }: { children: ReactNode }) => {
           <div className="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-4 px-4 md:px-8">
             <Link
               to="/"
-              className="flex shrink-0 items-center gap-3 text-lg font-bold tracking-tight"
+              className="flex shrink-0 items-center gap-3 text-xl font-extrabold tracking-tight sm:text-2xl"
             >
-              <BrandLogo className="size-10 rounded-xl border border-slate-200 shadow-[0_0_22px_rgba(37,99,235,0.18)] dark:border-[#304373]" />
+              <BrandLogo className="size-12 rounded-xl border border-slate-200 shadow-[0_0_22px_rgba(37,99,235,0.18)] dark:border-[#304373]" />
               ЕНОТ СЕРВИС
             </Link>
             <nav className="hidden items-center gap-1 md:flex" aria-label="Основная навигация">
@@ -198,9 +198,11 @@ export const PublicSiteShell = ({ children }: { children: ReactNode }) => {
         <footer className="border-t border-slate-200/80 bg-white/70 dark:border-[#26365f]/80 dark:bg-[#080e20]/70 print:hidden">
           <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-8 text-sm text-slate-500 sm:flex-row sm:items-center sm:justify-between md:px-8">
             <div className="flex items-center gap-3">
-              <BrandLogo className="size-10 rounded-xl border border-slate-200 dark:border-[#304373]" />
+              <BrandLogo className="size-12 rounded-xl border border-slate-200 dark:border-[#304373]" />
               <div>
-                <p className="font-semibold text-slate-800 dark:text-slate-200">ЕНОТ СЕРВИС</p>
+                <p className="text-lg font-semibold text-slate-800 dark:text-slate-200">
+                  ЕНОТ СЕРВИС
+                </p>
                 <p className="mt-1">Открытая информация о сервисе — без регистрации.</p>
               </div>
             </div>

@@ -93,10 +93,10 @@ fun PublicHomeScreen(
             Image(
                 painter = painterResource(R.drawable.utp_servise_logo),
                 contentDescription = "Логотип ЕНОТ СЕРВИС",
-                modifier = Modifier.size(54.dp).clip(RoundedCornerShape(16.dp)),
+                modifier = Modifier.size(58.dp).clip(RoundedCornerShape(16.dp)),
             )
             Column(modifier = Modifier.padding(start = 12.dp)) {
-                Text(company?.name?.takeIf(String::isNotBlank) ?: "ЕНОТ СЕРВИС", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = UtpInk)
+                Text(company?.name?.takeIf(String::isNotBlank) ?: "ЕНОТ СЕРВИС", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = UtpInk)
                 Text("Сервис ремонта техники", color = UtpMuted, fontSize = 13.sp)
             }
         }

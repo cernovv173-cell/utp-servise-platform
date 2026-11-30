@@ -16,7 +16,7 @@ const repairScenes = [
 export const RepairScenes = () => (
   <section className="mx-auto max-w-7xl px-4 py-10 md:px-8" aria-labelledby="repair-scenes-title">
     <div className="mb-6 max-w-2xl">
-      <p className="text-xs font-bold tracking-[0.18em] text-blue-600 uppercase dark:text-cyan-300">
+      <p className="text-sm font-bold tracking-[0.18em] text-blue-600 uppercase dark:text-cyan-300">
         ЕНОТ СЕРВИС
       </p>
       <h2 id="repair-scenes-title" className="mt-2 text-3xl font-semibold tracking-tight">

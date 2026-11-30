@@ -107,8 +107,8 @@ export const LoginExperience = ({
 
   return (
     <div className="w-full max-w-md">
-      <div className="flex items-center gap-3 text-lg font-bold">
-        <BrandLogo className="size-10 rounded-xl border border-slate-200" />
+      <div className="flex items-center gap-3 text-xl font-extrabold">
+        <BrandLogo className="size-12 rounded-xl border border-slate-200" />
         ЕНОТ СЕРВИС
       </div>
       <h1 className="mt-5 text-3xl font-semibold">

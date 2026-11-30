@@ -51,8 +51,8 @@ const RootComponent = () => {
 const RouteError = () => (
   <main className="grid min-h-dvh place-items-center px-6" id="main-content">
     <section className="max-w-md rounded-3xl border border-neutral-200 bg-white p-8 text-neutral-950 shadow-sm">
-      <div className="mb-5 flex items-center gap-3 text-sm font-semibold">
-        <BrandLogo className="size-10 rounded-xl border border-neutral-200" />
+      <div className="mb-5 flex items-center gap-3 text-lg font-bold">
+        <BrandLogo className="size-12 rounded-xl border border-neutral-200" />
         ЕНОТ СЕРВИС
       </div>
       <p className="font-mono text-xs tracking-widest text-red-700 uppercase">Ошибка приложения</p>
@@ -73,8 +73,8 @@ const RouteError = () => (
 const NotFound = () => (
   <main className="grid min-h-dvh place-items-center px-6" id="main-content">
     <section className="max-w-md text-center">
-      <BrandLogo className="mx-auto mb-5 size-16 rounded-2xl border border-neutral-200" />
-      <p className="font-semibold">ЕНОТ СЕРВИС</p>
+      <BrandLogo className="mx-auto mb-5 size-20 rounded-2xl border border-neutral-200" />
+      <p className="text-lg font-bold">ЕНОТ СЕРВИС</p>
       <p className="font-mono text-sm text-neutral-600">404</p>
       <h1 className="mt-3 text-3xl font-semibold">Страница не найдена</h1>
       <Link className="mt-6 inline-flex text-sm font-semibold text-neutral-950 underline" to="/">

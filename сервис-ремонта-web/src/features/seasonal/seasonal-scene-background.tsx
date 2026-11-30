@@ -2,6 +2,8 @@ import type { CSSProperties } from "react";
 
 import type { SeasonalSeasonChoice } from "@/lib/api";
 
+import { useHourlyBlizzard } from "./use-hourly-blizzard";
+
 const backgroundImageBySeason: Record<Exclude<SeasonalSeasonChoice, "NONE">, string> = {
   SPRING: "/images/seasonal-brand-spring.webp",
   SUMMER: "/images/seasonal-brand-summer.webp",
@@ -9,7 +11,7 @@ const backgroundImageBySeason: Record<Exclude<SeasonalSeasonChoice, "NONE">, str
   WINTER: "/images/seasonal-brand-winter.webp",
 };
 
-const snowflakes = Array.from({ length: 60 }, (_, index) => ({
+const snowflakes = Array.from({ length: 100 }, (_, index) => ({
   left: `${(index * 47 + 11) % 100}%`,
   delay: -((index * 13) % 24),
   duration: 14 + ((index * 7) % 14),
@@ -18,27 +20,54 @@ const snowflakes = Array.from({ length: 60 }, (_, index) => ({
   opacity: 0.22 + ((index * 23) % 34) / 100,
 }));
 
-const WinterSnowfall = () => (
-  <div className="absolute inset-0 overflow-hidden">
-    {snowflakes.map((flake, index) => (
-      <span
-        key={`snowflake-${index}`}
-        className="seasonal-snowflake seasonal-snow-fall absolute -top-3 block rounded-full"
-        style={
-          {
-            left: flake.left,
-            width: `${flake.size}px`,
-            height: `${flake.size}px`,
-            opacity: flake.opacity,
-            animationDelay: `${flake.delay}s`,
-            animationDuration: `${flake.duration}s`,
-            "--snow-drift": `${flake.drift}px`,
-          } as CSSProperties
-        }
-      />
-    ))}
-  </div>
+const blizzardFlakes = Array.from({ length: 48 }, (_, index) => ({
+  left: `${(index * 31 + 7) % 100}%`,
+  delay: -((index * 7) % 10),
+  duration: 2.2 + ((index * 11) % 14) / 10,
+  size: 2 + ((index * 23) % 6),
+  drift: 70 + ((index * 29) % 120),
+  opacity: 0.3 + ((index * 17) % 38) / 100,
+}));
+
+type Snowflake = (typeof snowflakes)[number];
+
+const SnowfallFlake = ({ flake, blizzard = false }: { flake: Snowflake; blizzard?: boolean }) => (
+  <span
+    className={`seasonal-snowflake absolute -top-3 block rounded-full ${
+      blizzard ? "seasonal-blizzard-flake seasonal-blizzard-only" : "seasonal-snow-fall"
+    }`}
+    style={
+      {
+        left: flake.left,
+        width: `${flake.size}px`,
+        height: `${flake.size}px`,
+        opacity: flake.opacity,
+        animationDelay: `${flake.delay}s`,
+        animationDuration: `${flake.duration}s`,
+        "--snow-drift": `${flake.drift}px`,
+      } as CSSProperties
+    }
+  />
 );
+
+const WinterSnowfall = () => {
+  const blizzardActive = useHourlyBlizzard();
+
+  return (
+    <div
+      className="absolute inset-0 overflow-hidden"
+      data-blizzard-active={blizzardActive ? "true" : "false"}
+    >
+      {snowflakes.map((flake, index) => (
+        <SnowfallFlake key={`snow-${index}`} flake={flake} />
+      ))}
+      {blizzardActive &&
+        blizzardFlakes.map((flake, index) => (
+          <SnowfallFlake key={`blizzard-${index}`} flake={flake} blizzard />
+        ))}
+    </div>
+  );
+};
 
 export const SeasonalSceneBackground = ({ season }: { season: SeasonalSeasonChoice }) => {
   if (season === "NONE") return null;

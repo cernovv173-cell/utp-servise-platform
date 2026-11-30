@@ -72,9 +72,9 @@ internal fun WelcomeStartScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
-            BrandLogo(Modifier.size(42.dp))
+            BrandLogo(Modifier.size(48.dp))
             Column(Modifier.padding(start = 11.dp)) {
-                Text("ЕНОТ СЕРВИС", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = UtpInk)
+                Text("ЕНОТ СЕРВИС", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = UtpInk)
                 Text("Сервис ремонта техники", fontSize = 12.sp, color = UtpMuted)
             }
         }

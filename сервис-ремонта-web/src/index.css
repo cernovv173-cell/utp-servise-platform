@@ -364,7 +364,7 @@ html[data-season] .seasonal-color-wash {
 }
 
 .seasonal-blizzard-flake {
-  animation: seasonal-blizzard-flake 1.8s linear infinite;
+  animation: seasonal-blizzard-flake 3s linear infinite;
 }
 
 @keyframes seasonal-rain-fall {
@@ -420,7 +420,7 @@ html[data-season] .seasonal-color-wash {
     transform: translate3d(-8vw, -4vh, 0) scale(0.75);
   }
   to {
-    transform: translate3d(calc(22vw + var(--snow-drift)), 105vh, 0) scale(1.2);
+    transform: translate3d(calc(45vw + var(--snow-drift)), 105vh, 0) scale(1.2);
   }
 }
 
@@ -454,6 +454,10 @@ html[data-season] .seasonal-color-wash {
   .seasonal-blizzard-flake {
     animation: none;
     opacity: 0.68;
+  }
+
+  .seasonal-blizzard-only {
+    display: none;
   }
 }
 

@@ -15,7 +15,7 @@ export const VkCommunityCard = () => (
         </span>
       </div>
       <div>
-        <p className="text-xs font-bold tracking-[0.18em] text-blue-700 uppercase dark:text-cyan-300">
+        <p className="text-sm font-bold tracking-[0.18em] text-blue-700 uppercase dark:text-cyan-300">
           ЕНОТ СЕРВИС · ВКонтакте
         </p>
         <h2 id="vk-community-title" className="mt-1 text-xl font-semibold tracking-tight">
