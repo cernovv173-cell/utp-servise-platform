@@ -195,6 +195,18 @@ html[data-season] .seasonal-color-wash {
   background: linear-gradient(135deg, var(--season-card-tint), transparent 78%);
 }
 
+.seasonal-motion {
+  opacity: 0.16;
+}
+
+.seasonal-motion--home {
+  opacity: 0.36;
+}
+
+.seasonal-motion--preview {
+  opacity: 0.88;
+}
+
 @keyframes seasonal-drift {
   0% {
     opacity: 0;
@@ -284,8 +296,9 @@ html[data-season] .seasonal-color-wash {
 }
 
 .seasonal-petal-drift {
-  animation-duration: 12s;
+  animation: seasonal-petal-fall 15s ease-in-out infinite;
   filter: drop-shadow(0 0 7px currentcolor);
+  transform-origin: center;
 }
 
 .seasonal-spring-color-0 {
@@ -359,6 +372,10 @@ html[data-season] .seasonal-color-wash {
   will-change: transform;
 }
 
+.seasonal-preview-snow {
+  animation: seasonal-preview-snow-fall 5s ease-in-out infinite;
+}
+
 .seasonal-snow-fall {
   animation: seasonal-snow-fall linear infinite;
 }
@@ -424,6 +441,75 @@ html[data-season] .seasonal-color-wash {
   }
 }
 
+@keyframes seasonal-petal-fall {
+  0% {
+    opacity: 0;
+    transform: translate3d(-6px, -7vh, 0) rotate(-28deg);
+  }
+  18% {
+    opacity: 0.72;
+  }
+  56% {
+    transform: translate3d(16px, 48vh, 0) rotate(155deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-10px, 105vh, 0) rotate(330deg);
+  }
+}
+
+@keyframes seasonal-preview-fall {
+  0% {
+    opacity: 0;
+    transform: translate3d(-4px, -12px, 0) rotate(-20deg);
+  }
+  25% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0.2;
+    transform: translate3d(8px, 70px, 0) rotate(190deg);
+  }
+}
+
+@keyframes seasonal-preview-rain-fall {
+  from {
+    transform: translate3d(0, 0, 0) rotate(14deg);
+  }
+  to {
+    transform: translate3d(-8px, 76px, 0) rotate(14deg);
+  }
+}
+
+@keyframes seasonal-preview-snow-fall {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: translate3d(0, -5px, 0) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: translate3d(7px, 55px, 0) rotate(90deg);
+  }
+}
+
+.seasonal-motion--preview .seasonal-petal-drift,
+.seasonal-motion--preview .seasonal-leaf-fall {
+  animation-name: seasonal-preview-fall;
+  animation-duration: 4s;
+}
+
+.seasonal-motion--preview .seasonal-rain-drop {
+  width: 1px;
+  height: 13px;
+  animation-name: seasonal-preview-rain-fall;
+  animation-duration: 1.4s;
+}
+
+.seasonal-motion--preview .seasonal-sun-glint {
+  animation-duration: 3.8s;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .seasonal-drift,
   .seasonal-sparkle,
@@ -445,7 +531,8 @@ html[data-season] .seasonal-color-wash {
   }
 
   .seasonal-leaf-fall,
-  .seasonal-petal-drift {
+  .seasonal-petal-drift,
+  .seasonal-preview-snow {
     animation: none;
     opacity: 0.55;
   }

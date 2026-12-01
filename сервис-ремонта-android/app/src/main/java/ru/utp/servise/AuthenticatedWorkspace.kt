@@ -155,6 +155,7 @@ internal fun AuthenticatedWorkspace(
     onRepairFollowUpNotificationConsumed: () -> Unit,
     pendingRepairReviewRequestOrderId: String?,
     onRepairReviewRequestNotificationConsumed: () -> Unit,
+    onCurrentRouteChanged: (String?) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val appContext = LocalContext.current
@@ -256,6 +257,11 @@ internal fun AuthenticatedWorkspace(
     }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
+
+    LaunchedEffect(currentRoute) {
+        onCurrentRouteChanged(currentRoute)
+    }
+
     val activeBottomRoute = workspaceNavigation.selectedTabRoute(currentRoute)
     val openAllSections: () -> Unit = {
         val route = workspaceNavigation.sectionHubRoute

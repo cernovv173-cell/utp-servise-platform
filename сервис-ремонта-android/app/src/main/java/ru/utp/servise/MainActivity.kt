@@ -134,6 +134,9 @@ private fun SeasonalThemeHost(
 ) {
     val context = LocalContext.current
     var seasonalTheme by remember { mutableStateOf(SeasonalThemeState()) }
+    var currentRoute by remember { mutableStateOf<String?>(null) }
+    val isHomePage = currentRoute == "public" || currentRoute?.endsWith("/home") == true
+
     LaunchedEffect(Unit) {
         while (true) {
             runCatching { withContext(Dispatchers.IO) { ApiClient.seasonalTheme() } }
@@ -144,10 +147,11 @@ private fun SeasonalThemeHost(
     LaunchedEffect(context, seasonalTheme.activeSeason) {
         SeasonalLauncherIcon.apply(context, seasonalTheme.activeSeason)
     }
-    UtpServiseTheme(season = seasonalTheme.activeSeason) {
+    UtpServiseTheme(season = seasonalTheme.activeSeason, isHomePage = isHomePage) {
         UtpServiseApp(
             seasonalTheme = seasonalTheme,
             onSeasonalThemeChanged = { seasonalTheme = it },
+            onCurrentRouteChanged = { currentRoute = it },
             updateCheckTrigger = updateCheckTrigger,
             pendingRepairFollowUpOrderId = pendingRepairFollowUpOrderId,
             onRepairFollowUpNotificationConsumed = onRepairFollowUpNotificationConsumed,
@@ -161,6 +165,7 @@ private fun SeasonalThemeHost(
 private fun UtpServiseApp(
     seasonalTheme: SeasonalThemeState,
     onSeasonalThemeChanged: (SeasonalThemeState) -> Unit,
+    onCurrentRouteChanged: (String?) -> Unit,
     updateCheckTrigger: Int,
     pendingRepairFollowUpOrderId: String?,
     onRepairFollowUpNotificationConsumed: () -> Unit,
@@ -430,6 +435,19 @@ private fun UtpServiseApp(
         }
     }
 
+    LaunchedEffect(sessionReady, user?.id, user?.mustChangePassword, user?.phoneNumber) {
+        val currentUser = user
+        if (
+            !sessionReady ||
+            currentUser == null ||
+            currentUser.mustChangePassword ||
+            (currentUser.role == "CUSTOMER" &&
+                phoneNumberValidationError(currentUser.phoneNumber.orEmpty()) != null)
+        ) {
+            onCurrentRouteChanged(null)
+        }
+    }
+
     Box(Modifier.fillMaxSize()) {
         when {
             !sessionReady -> LoadingScreen()
@@ -437,6 +455,7 @@ private fun UtpServiseApp(
                 onAuthenticated = onAuthenticated,
                 onBusy = { busy = it },
                 onError = { errorMessage = it },
+                onCurrentRouteChanged = onCurrentRouteChanged,
                 seasonalTheme = seasonalTheme.activeSeason,
             )
             user!!.mustChangePassword -> ChangeTemporaryPasswordScreen(
@@ -531,6 +550,7 @@ private fun UtpServiseApp(
             onRepairFollowUpNotificationConsumed = onRepairFollowUpNotificationConsumed,
             pendingRepairReviewRequestOrderId = pendingRepairReviewRequestOrderId,
             onRepairReviewRequestNotificationConsumed = onRepairReviewRequestNotificationConsumed,
+            onCurrentRouteChanged = onCurrentRouteChanged,
             )
         }
         AndroidAppUpdateGate(updateCheckTrigger)

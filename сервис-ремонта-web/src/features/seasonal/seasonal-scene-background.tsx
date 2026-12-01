@@ -1,7 +1,9 @@
+import { useRouterState } from "@tanstack/react-router";
 import type { CSSProperties } from "react";
 
 import type { SeasonalSeasonChoice } from "@/lib/api";
 
+import { SeasonalMotionLayer } from "./seasonal-motion-layer";
 import { useHourlyBlizzard } from "./use-hourly-blizzard";
 
 const backgroundImageBySeason: Record<Exclude<SeasonalSeasonChoice, "NONE">, string> = {
@@ -70,10 +72,15 @@ const WinterSnowfall = () => {
 };
 
 export const SeasonalSceneBackground = ({ season }: { season: SeasonalSeasonChoice }) => {
+  const isHomePage = useRouterState({ select: (state) => state.location.pathname === "/" });
+
   if (season === "NONE") return null;
 
   return (
     <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
+      {season !== "WINTER" && (
+        <SeasonalMotionLayer season={season} density={isHomePage ? "home" : "ambient"} />
+      )}
       <img
         src={backgroundImageBySeason[season]}
         alt=""

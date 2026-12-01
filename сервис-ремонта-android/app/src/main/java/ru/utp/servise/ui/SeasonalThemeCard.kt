@@ -3,7 +3,9 @@ package ru.utp.servise.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -50,25 +52,25 @@ private val seasonOptions = listOf(
     SeasonOption(
         "SPRING",
         "Весна",
-        "Фирменный енот с цветком и свежими бирюзовыми акцентами.",
+        "Яркие лепестки плавно пролетают за фирменным енотом.",
         R.drawable.season_launcher_spring,
     ),
     SeasonOption(
         "SUMMER",
         "Лето",
-        "Фирменный енот с солнечным значком и тёплым светом.",
+        "Тёплые солнечные блики мягко мерцают вокруг енота.",
         R.drawable.season_launcher_summer,
     ),
     SeasonOption(
         "AUTUMN",
         "Осень",
-        "Фирменный енот с кленовым листом и янтарным свечением.",
+        "Падают листья; мягкий дождь идёт полчаса раз в час.",
         R.drawable.season_launcher_autumn,
     ),
     SeasonOption(
         "WINTER",
         "Зима",
-        "Фирменный енот в красном шарфе со снежинкой.",
+        "Снегопад и порывы пурги остаются включёнными зимой.",
         R.drawable.season_launcher_winter,
     ),
 )
@@ -151,14 +153,23 @@ fun SeasonalThemeCard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Image(
-                            painter = painterResource(option.iconResource),
-                            contentDescription = null,
+                        Box(
                             modifier = Modifier
                                 .size(64.dp)
                                 .clip(RoundedCornerShape(12.dp)),
-                            contentScale = ContentScale.Crop,
-                        )
+                        ) {
+                            Image(
+                                painter = painterResource(option.iconResource),
+                                contentDescription = null,
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Crop,
+                            )
+                            SeasonalMotionLayer(
+                                season = option.key,
+                                density = SeasonalMotionDensity.PREVIEW,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
                         Column(
                             modifier = Modifier.weight(1f),
                             verticalArrangement = Arrangement.spacedBy(3.dp),

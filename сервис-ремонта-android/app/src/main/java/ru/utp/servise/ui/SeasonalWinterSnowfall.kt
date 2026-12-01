@@ -24,29 +24,39 @@ import java.time.LocalDateTime
 @Composable
 internal fun SeasonalWinterSnowfall(modifier: Modifier = Modifier) {
     val blizzardActive = rememberHourlyBlizzard()
+    val motionEnabled = rememberSeasonalMotionEnabled()
     val transition = rememberInfiniteTransition(label = "winter-snowfall")
-    val progress by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 60_000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "winter-snowfall-progress",
-    )
+    val progress = if (motionEnabled) {
+        val animatedProgress by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 60_000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "winter-snowfall-progress",
+        )
+        animatedProgress
+    } else {
+        0f
+    }
 
     Canvas(modifier = modifier) {
         if (size.width <= 0f || size.height <= 0f) return@Canvas
 
         val regularFlakeCount = 56
-        val stormFlakeCount = if (blizzardActive) 28 else 0
+        val stormFlakeCount = if (blizzardActive && motionEnabled) 28 else 0
 
         repeat(regularFlakeCount + stormFlakeCount) { index ->
             val isStormFlake = index >= regularFlakeCount
             val seed = index
             val speed = if (isStormFlake) 6f + seed % 2 else 3f + seed % 3
             val phaseOffset = ((seed * 29 + 7) % 100) / 100f
-            val fallProgress = (progress * speed + phaseOffset) % 1f
+            val fallProgress = if (motionEnabled) {
+                (progress * speed + phaseOffset) % 1f
+            } else {
+                phaseOffset
+            }
             val left = ((seed * 37 + 11) % 100) / 100f
             val drift = when {
                 isStormFlake -> 0.42f + ((seed * 13) % 12) / 100f
@@ -68,7 +78,7 @@ internal fun SeasonalWinterSnowfall(modifier: Modifier = Modifier) {
             )
         }
 
-        if (blizzardActive) {
+        if (blizzardActive && motionEnabled) {
             repeat(12) { index ->
                 val phaseOffset = ((index * 37 + 13) % 100) / 100f
                 val streakProgress = (progress * 7f + phaseOffset) % 1f

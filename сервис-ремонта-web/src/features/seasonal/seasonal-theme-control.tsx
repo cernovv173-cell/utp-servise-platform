@@ -4,6 +4,7 @@ import { toast } from "sonner";
 
 import { SectionCard } from "@/components/app-shell";
 
+import { SeasonalMotionPreview } from "@/features/seasonal/seasonal-motion-preview";
 import { seasonalThemeQueryKey, useSeasonalTheme } from "@/features/seasonal/use-seasonal-theme";
 
 import { type SeasonalSeason, type SeasonalSeasonChoice, setSeasonalTheme } from "@/lib/api";
@@ -24,25 +25,25 @@ const seasonOptions: {
   {
     season: "SPRING",
     label: "Весна",
-    description: "Весенний енот, цветы и мягкие зелёные акценты.",
+    description: "Весенний енот, яркие лепестки и мягкие зелёные акценты.",
     icon: Leaf,
   },
   {
     season: "SUMMER",
     label: "Лето",
-    description: "Летний енот, солнечная палитра и мягкие блики.",
+    description: "Летний енот и мерцающие солнечные блики.",
     icon: Sun,
   },
   {
     season: "AUTUMN",
     label: "Осень",
-    description: "Осенний енот, золотые листья и мягкий дождь.",
+    description: "Осенние листья и мягкий дождь на полчаса раз в час.",
     icon: CloudSun,
   },
   {
     season: "WINTER",
     label: "Зима",
-    description: "Зимний енот, снеговик и ёлочка; лёгкий снег только на сайте.",
+    description: "Зимний енот со снегопадом и порывами пурги.",
     icon: Snowflake,
   },
 ];
@@ -144,6 +145,7 @@ export const SeasonalThemeControl = ({ token }: { token: string }) => {
                 <p className="mt-1 text-sm leading-5 text-slate-500 dark:text-slate-400">
                   {description}
                 </p>
+                <SeasonalMotionPreview season={season} />
                 <p className="mt-3 text-xs font-semibold text-slate-600 dark:text-slate-300">
                   {isActive ? "Включено" : "Выключено"}
                 </p>

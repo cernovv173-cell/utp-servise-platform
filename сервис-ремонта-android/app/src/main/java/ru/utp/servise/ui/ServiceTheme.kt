@@ -64,6 +64,7 @@ private fun seasonalColorScheme(base: ColorScheme, season: String): ColorScheme 
 @Composable
 fun UtpServiseTheme(
     season: String = "NONE",
+    isHomePage: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val baseColors = darkColorScheme(
@@ -96,7 +97,14 @@ fun UtpServiseTheme(
         content = {
             CompositionLocalProvider(LocalContentColor provides colors.onBackground) {
                 Box(Modifier.fillMaxSize().background(colors.background)) {
-                    SeasonalSceneBackground(season = season)
+                    SeasonalSceneBackground(
+                        season = season,
+                        density = if (isHomePage) {
+                            SeasonalMotionDensity.HOME
+                        } else {
+                            SeasonalMotionDensity.AMBIENT
+                        },
+                    )
                     content()
                 }
             }

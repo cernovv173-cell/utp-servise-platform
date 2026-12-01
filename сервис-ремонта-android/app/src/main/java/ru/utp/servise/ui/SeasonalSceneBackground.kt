@@ -22,10 +22,21 @@ private val seasonalMascots = mapOf(
 )
 
 @Composable
-fun SeasonalSceneBackground(season: String, modifier: Modifier = Modifier) {
+internal fun SeasonalSceneBackground(
+    season: String,
+    density: SeasonalMotionDensity = SeasonalMotionDensity.AMBIENT,
+    modifier: Modifier = Modifier,
+) {
     val mascotResource = seasonalMascots[season] ?: return
 
     Box(modifier.fillMaxSize().clearAndSetSemantics { }) {
+        if (season != "WINTER") {
+            SeasonalMotionLayer(
+                season = season,
+                density = density,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
         Image(
             painter = painterResource(mascotResource),
             contentDescription = null,

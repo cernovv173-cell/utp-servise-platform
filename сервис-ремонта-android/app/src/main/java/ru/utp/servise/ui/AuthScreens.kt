@@ -19,6 +19,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import com.vk.id.VKID
 import com.vk.id.VKIDAuthFail
 import com.vk.id.auth.VKIDAuthCallback
@@ -54,9 +56,17 @@ fun AuthNavigation(
     onAuthenticated: (String, AppUser) -> Unit,
     onBusy: (Boolean) -> Unit,
     onError: (String?) -> Unit,
+    onCurrentRouteChanged: (String?) -> Unit,
     seasonalTheme: String = "NONE",
 ) {
     val controller = androidx.navigation.compose.rememberNavController()
+    val backStackEntry by controller.currentBackStackEntryAsState()
+    val currentRoute = backStackEntry?.destination?.route
+
+    LaunchedEffect(currentRoute) {
+        onCurrentRouteChanged(currentRoute)
+    }
+
     NavHost(controller, startDestination = "welcome") {
         composable("welcome") {
             WelcomeStartScreen(
