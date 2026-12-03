@@ -300,6 +300,13 @@ access can create an employee account only without section permissions. Staff-li
 permanently terminated accounts, while the user record and order history remain stored. Customer
 self-registration remains separate at
 `POST /auth/register` and always creates a customer account; public registration cannot assign staff roles.
+Web and Android registration send one required legal consent object with
+`privacyPolicyVersion`, `personalDataConsentVersion`, `distributionConsentVersion`, and
+`source` (`WEB` or `ANDROID`). The API stores three `user_consents` rows — privacy-policy
+acknowledgement, personal-data processing, and personal-data distribution — with the submitted
+document versions and timestamp; deleting the account removes them by cascade. The field stays
+optional so older published clients can still register, but current clients cannot submit the form
+without it.
 
 Employee accounts use one generic `STAFF` account type in Web and Android and a saved list of
 capabilities instead of job titles. New accounts retain the existing database `TECHNICIAN` enum

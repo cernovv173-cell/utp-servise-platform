@@ -7,6 +7,7 @@ import { BrandLogo } from "@/components/brand-logo";
 import { useAuth } from "@/features/auth/auth-context";
 import { loginPortalOptions } from "@/features/auth/login-role-options";
 import { MaxLogin } from "@/features/auth/max-login";
+import { legalDocumentVersions } from "@/features/legal/legal-document-versions";
 
 import {
   type AuthResponse,
@@ -50,6 +51,7 @@ export const LoginExperience = ({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [password, setPassword] = useState("");
+  const [privacyAccepted, setPrivacyAccepted] = useState(false);
 
   const completeMaxLogin = (session: AuthResponse) => {
     setSession(session);
@@ -77,6 +79,10 @@ export const LoginExperience = ({
           setError(phoneError);
           return;
         }
+        if (!privacyAccepted) {
+          setError("Подтвердите согласие на обработку и распространение персональных данных.");
+          return;
+        }
       }
       const session = registering
         ? await registerRequest(
@@ -85,6 +91,13 @@ export const LoginExperience = ({
             enteredPhone,
             String(values.get("password")),
             enteredReferralCode,
+            {
+              privacyPolicyVersion: legalDocumentVersions.privacyPolicy,
+              personalDataConsentVersion: legalDocumentVersions.personalDataConsent,
+              distributionConsentVersion:
+                legalDocumentVersions.personalDataDistributionConsent,
+              source: "WEB",
+            },
           )
         : await loginRequest(String(values.get("email")), String(values.get("password")), portal);
       if (registering) {
@@ -263,13 +276,58 @@ export const LoginExperience = ({
             </Link>
           </div>
         )}
+        {registering && !recovering && (
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-900/60">
+            <label
+              className="flex cursor-pointer items-start gap-2.5 text-xs leading-5 text-slate-600 dark:text-slate-300"
+              htmlFor="legal-consent"
+            >
+              <input
+                checked={privacyAccepted}
+                className="mt-0.5 size-4 shrink-0 accent-blue-600"
+                id="legal-consent"
+                name="legalConsent"
+                onChange={(event) => setPrivacyAccepted(event.target.checked)}
+                required
+                type="checkbox"
+              />
+              <span>
+                Я ознакомлен(а) с{" "}
+                <a
+                  className="font-medium text-blue-700 underline underline-offset-2 dark:text-cyan-300"
+                  href="/privacy-policy.html"
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  Политикой обработки персональных данных
+                </a>{" "}
+                и даю{" "}
+                <a
+                  className="font-medium text-blue-700 underline underline-offset-2 dark:text-cyan-300"
+                  href="/personal-data-consent.html"
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  согласие на обработку
+                </a>{" "}
+                и{" "}
+                <a
+                  className="font-medium text-blue-700 underline underline-offset-2 dark:text-cyan-300"
+                  href="/personal-data-consent.html#distribution"
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  распространение
+                </a>{" "}
+                персональных данных.
+              </span>
+            </label>
+          </div>
+        )}
         {error && (
           <p role="alert" className="text-sm text-rose-600">
             {error}
           </p>
         )}
         <button
-          disabled={busy}
+          disabled={busy || (registering && !recovering && !privacyAccepted)}
           className="mt-1 min-h-11 rounded-xl bg-blue-600 px-4 font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
         >
           {busy
@@ -304,6 +362,7 @@ export const LoginExperience = ({
             onClick={() => {
               setRegistering((value) => !value);
               setError("");
+              setPrivacyAccepted(false);
             }}
             className="mt-5 w-full text-sm text-slate-600 hover:text-blue-700 dark:text-slate-300"
           >

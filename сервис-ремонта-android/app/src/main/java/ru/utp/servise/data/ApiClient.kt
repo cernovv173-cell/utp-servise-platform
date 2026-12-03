@@ -88,6 +88,7 @@ object ApiClient {
         password: String,
         phoneNumber: String,
         referralCode: String? = null,
+        legalConsent: Boolean = false,
     ): AuthResult {
         val body = JSONObject()
             .put("email", email)
@@ -95,6 +96,16 @@ object ApiClient {
             .put("phoneNumber", phoneNumber.trim())
             .put("password", password)
         referralCode?.trim()?.takeIf { it.isNotEmpty() }?.let { body.put("referralCode", it.uppercase()) }
+        if (legalConsent) {
+            body.put(
+                "consent",
+                JSONObject()
+                    .put("privacyPolicyVersion", LegalDocumentVersions.PRIVACY_POLICY)
+                    .put("personalDataConsentVersion", LegalDocumentVersions.PERSONAL_DATA_CONSENT)
+                    .put("distributionConsentVersion", LegalDocumentVersions.PERSONAL_DATA_DISTRIBUTION)
+                    .put("source", "ANDROID"),
+            )
+        }
         return authResult(request("POST", "/auth/register", body = body))
     }
 

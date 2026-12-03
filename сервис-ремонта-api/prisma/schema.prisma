@@ -280,6 +280,7 @@ model User {
   createdAt                         DateTime                                @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt                         DateTime                                @updatedAt @map("updated_at") @db.Timestamptz(3)
   sessions                          Session[]
+  consents                          UserConsent[]
   terminatedBy                      User?                                   @relation("StaffTerminations", fields: [terminatedById], references: [id], onDelete: SetNull)
   terminatedStaff                   User[]                                  @relation("StaffTerminations")
   passwordResetTokens               PasswordResetToken[]
@@ -1558,4 +1559,29 @@ model CustomerOfferParticipation {
   @@index([offerId, joinedAt])
   @@index([customerId, joinedAt])
   @@map("customer_offer_participations")
+}
+
+enum UserConsentKind {
+  PRIVACY_POLICY_ACKNOWLEDGED
+  PERSONAL_DATA_PROCESSING
+  PERSONAL_DATA_DISTRIBUTION
+}
+
+enum UserConsentSource {
+  WEB
+  ANDROID
+  IOS
+}
+
+model UserConsent {
+  id              String            @id @default(uuid()) @db.Uuid
+  userId          String            @map("user_id") @db.Uuid
+  kind            UserConsentKind
+  documentVersion String            @map("document_version") @db.VarChar(32)
+  source          UserConsentSource @default(WEB)
+  acceptedAt      DateTime          @default(now()) @map("accepted_at") @db.Timestamptz(3)
+  user            User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, kind, acceptedAt])
+  @@map("user_consents")
 }

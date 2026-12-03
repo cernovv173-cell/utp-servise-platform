@@ -53,6 +53,14 @@ const requiredPhoneNumberSchema = z
   .refine(isValidPhoneNumber, "Введите корректный номер телефона.");
 const phoneValueSchema = requiredPhoneNumberSchema.nullable();
 const passwordSchema = z.string().min(8).max(128);
+const consentSchema = z
+  .object({
+    privacyPolicyVersion: z.string().trim().min(1).max(32),
+    personalDataConsentVersion: z.string().trim().min(1).max(32),
+    distributionConsentVersion: z.string().trim().min(1).max(32),
+    source: z.enum(["WEB", "ANDROID", "IOS"]),
+  })
+  .strict();
 const registerSchema = z
   .object({
     email: emailSchema,
@@ -60,6 +68,7 @@ const registerSchema = z
     phoneNumber: requiredPhoneNumberSchema,
     password: passwordSchema,
     referralCode: referralCodeSchema,
+    consent: consentSchema.optional(),
   })
   .strict();
 const loginSchema = z
@@ -129,6 +138,7 @@ export const createAuthRouter = (
             phoneNumber: input.phoneNumber,
             passwordHash,
             referralCode: input.referralCode,
+            consent: input.consent,
           }),
         );
         const channel = productAnalyticsChannel(request);

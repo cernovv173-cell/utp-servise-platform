@@ -18,6 +18,14 @@ type CustomerRegistrationInput = {
   readonly vkId?: string | undefined;
   readonly maxUserId?: string | undefined;
   readonly referralCode?: string | undefined;
+  readonly consent?:
+    | {
+        readonly privacyPolicyVersion: string;
+        readonly personalDataConsentVersion: string;
+        readonly distributionConsentVersion: string;
+        readonly source: "WEB" | "ANDROID" | "IOS";
+      }
+    | undefined;
 };
 
 export const createCustomerWithReferral = async (
@@ -124,6 +132,31 @@ export const createCustomerWithReferral = async (
       role: "CUSTOMER",
     },
   });
+
+  if (input.consent) {
+    await transaction.userConsent.createMany({
+      data: [
+        {
+          userId: user.id,
+          kind: "PRIVACY_POLICY_ACKNOWLEDGED",
+          documentVersion: input.consent.privacyPolicyVersion,
+          source: input.consent.source,
+        },
+        {
+          userId: user.id,
+          kind: "PERSONAL_DATA_PROCESSING",
+          documentVersion: input.consent.personalDataConsentVersion,
+          source: input.consent.source,
+        },
+        {
+          userId: user.id,
+          kind: "PERSONAL_DATA_DISTRIBUTION",
+          documentVersion: input.consent.distributionConsentVersion,
+          source: input.consent.source,
+        },
+      ],
+    });
+  }
 
   if (referrer) {
     await transaction.customerReferral.create({

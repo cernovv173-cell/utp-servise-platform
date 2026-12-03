@@ -1116,6 +1116,12 @@ export const registerRequest = (
   phoneNumber: string,
   password: string,
   referralCode?: string,
+  consent?: {
+    readonly privacyPolicyVersion: string;
+    readonly personalDataConsentVersion: string;
+    readonly distributionConsentVersion: string;
+    readonly source: "WEB" | "ANDROID" | "IOS";
+  },
 ) =>
   apiRequest<AuthResponse>("/auth/register", null, {
     method: "POST",
@@ -1125,6 +1131,7 @@ export const registerRequest = (
       phoneNumber: phoneNumber.trim(),
       password,
       referralCode: referralCode?.trim() || undefined,
+      ...(consent ? { consent } : {}),
     }),
   });
 

@@ -348,6 +348,7 @@ private fun RegisterScreen(
     var phoneNumber by remember { mutableStateOf("") }
     var referralCode by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var legalConsentAccepted by remember { mutableStateOf(false) }
     val phoneError = phoneNumberValidationError(phoneNumber)
     Column(Modifier.fillMaxSize().background(UtpPale).verticalScroll(rememberScrollState()).padding(22.dp)) {
         TextButton(onClick = onBack) { Text("←  Назад") }
@@ -406,6 +407,11 @@ private fun RegisterScreen(
         )
         Spacer(Modifier.height(10.dp))
         OutlinedTextField(password, { password = it }, label = { Text("Пароль (не менее 8 символов)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, visualTransformation = PasswordVisualTransformation(), shape = RoundedCornerShape(14.dp))
+        Spacer(Modifier.height(12.dp))
+        LegalConsentCheckbox(
+            checked = legalConsentAccepted,
+            onCheckedChange = { legalConsentAccepted = it },
+        )
         Spacer(Modifier.height(18.dp))
         Button(onClick = {
             onError(null)
@@ -416,9 +422,10 @@ private fun RegisterScreen(
                     password,
                     phoneNumber.trim(),
                     referralCode.trim().takeIf { it.isNotEmpty() },
+                    legalConsent = legalConsentAccepted,
                 )
             }
-        }, modifier = Modifier.fillMaxWidth().height(52.dp), enabled = name.trim().length >= 2 && email.isNotBlank() && password.length >= 8 && phoneError == null && phoneNumber.isNotBlank(), shape = RoundedCornerShape(18.dp)) { Text("Зарегистрироваться") }
+        }, modifier = Modifier.fillMaxWidth().height(52.dp), enabled = name.trim().length >= 2 && email.isNotBlank() && password.length >= 8 && phoneError == null && phoneNumber.isNotBlank() && legalConsentAccepted, shape = RoundedCornerShape(18.dp)) { Text("Зарегистрироваться") }
         PrivacyPolicyLink(modifier = Modifier.fillMaxWidth())
     }
 }
