@@ -282,7 +282,7 @@ export const PublicSiteShell = ({ children }: { children: ReactNode }) => {
             </div>
           </div>
         </footer>
-        <CookieConsentNotice />
+        {!authRequest && <CookieConsentNotice />}
       </div>
       <Modal
         open={Boolean(authRequest)}

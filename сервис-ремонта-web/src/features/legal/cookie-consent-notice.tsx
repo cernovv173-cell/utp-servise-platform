@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import { BrandLogo } from "@/components/brand-logo";
 import {
   getCookieConsentStorage,
   hasActiveCookieConsent,
@@ -22,25 +23,31 @@ export const CookieConsentNotice = () => {
     <aside
       aria-describedby="cookie-consent-description"
       aria-labelledby="cookie-consent-title"
-      className="fixed right-3 bottom-3 left-3 z-50 sm:right-auto sm:bottom-5 sm:left-5 sm:w-[340px]"
+      className="fixed inset-x-3 bottom-3 z-50 sm:inset-x-auto sm:bottom-5 sm:left-5 sm:w-[360px]"
       role="dialog"
     >
-      <div className="rounded-[26px] border border-white/10 bg-[#050505] p-5 text-white shadow-[0_24px_70px_rgba(0,0,0,0.55)]">
+      <div className="max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-3xl border border-slate-200/90 bg-white/95 p-5 text-slate-900 shadow-[0_28px_70px_-24px_rgba(15,23,42,0.45)] backdrop-blur-md dark:border-[#26365f]/90 dark:bg-[#0c142b]/95 dark:text-[#edf2ff]">
+        <div className="flex items-center gap-2.5">
+          <BrandLogo className="size-9 rounded-xl border border-slate-200 shadow-sm dark:border-[#304373]" />
+          <span className="text-[11px] font-bold tracking-[0.14em] text-slate-500 uppercase dark:text-[#8b9ac0]">
+            ЕНОТ СЕРВИС
+          </span>
+        </div>
         <h2
-          className="text-[21px] leading-[1.14] font-extrabold tracking-[-0.015em] text-white"
+          className="mt-3 text-[19px] leading-[1.18] font-extrabold tracking-[-0.015em] text-slate-900 dark:text-[#edf2ff]"
           id="cookie-consent-title"
         >
           Используем куки и рекомендательные технологии
         </h2>
         <div
-          className="mt-4 space-y-2 text-[13.5px] leading-[1.45] text-white/95"
+          className="mt-3 space-y-2 text-[13px] leading-[1.5] text-slate-600 dark:text-[#a8b5d4]"
           id="cookie-consent-description"
         >
           <p>Это чтобы сайт работал лучше.</p>
           <p>
             Оставаясь с нами, вы соглашаетесь на использование{" "}
             <a
-              className="font-medium underline decoration-white/70 underline-offset-2 hover:decoration-white"
+              className="font-semibold text-blue-700 underline decoration-blue-300 underline-offset-2 transition-colors hover:text-blue-800 hover:decoration-blue-500 dark:text-cyan-300 dark:decoration-cyan-700 dark:hover:text-cyan-200"
               href="/cookie-policy.html"
             >
               файлов куки
@@ -50,7 +57,7 @@ export const CookieConsentNotice = () => {
           <p>
             А ещё можно почитать, что такое{" "}
             <a
-              className="font-medium underline decoration-white/70 underline-offset-2 hover:decoration-white"
+              className="font-semibold text-blue-700 underline decoration-blue-300 underline-offset-2 transition-colors hover:text-blue-800 hover:decoration-blue-500 dark:text-cyan-300 dark:decoration-cyan-700 dark:hover:text-cyan-200"
               href="/cookie-policy.html#recommendation-technologies"
             >
               рекомендательные технологии
@@ -58,7 +65,7 @@ export const CookieConsentNotice = () => {
           </p>
         </div>
         <button
-          className="mt-5 h-12 w-full rounded-xl bg-[#1a73e8] text-base font-bold text-white transition-colors hover:bg-[#1668d6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          className="mt-4 inline-flex h-11 w-full items-center justify-center rounded-xl bg-blue-600 text-sm font-semibold text-white shadow-sm shadow-blue-600/25 transition-colors hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:shadow-none dark:focus-visible:outline-cyan-300"
           onClick={accept}
           type="button"
         >
