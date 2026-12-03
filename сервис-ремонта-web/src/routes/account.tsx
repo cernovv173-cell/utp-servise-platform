@@ -535,12 +535,20 @@ const AccountPage = () => {
           </ModalContent>
         </Modal>
       )}
-      <a
-        href="/privacy-policy.html"
-        className="mt-5 inline-flex text-sm font-medium text-blue-700 underline underline-offset-4 hover:text-blue-800 dark:text-cyan-300 dark:hover:text-cyan-200"
-      >
-        Политика обработки персональных данных
-      </a>
+      <div className="mt-5 flex flex-col items-start gap-2">
+        <a
+          href="/privacy-policy.html"
+          className="inline-flex text-sm font-medium text-blue-700 underline underline-offset-4 hover:text-blue-800 dark:text-cyan-300 dark:hover:text-cyan-200"
+        >
+          Политика обработки персональных данных
+        </a>
+        <a
+          href="/personal-data-consent.html"
+          className="inline-flex text-sm font-medium text-blue-700 underline underline-offset-4 hover:text-blue-800 dark:text-cyan-300 dark:hover:text-cyan-200"
+        >
+          Согласие на обработку и распространение персональных данных
+        </a>
+      </div>
     </AppShell>
   );
 };
