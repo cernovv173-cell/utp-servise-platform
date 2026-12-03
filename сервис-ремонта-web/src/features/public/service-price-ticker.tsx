@@ -47,7 +47,7 @@ export const ServicePriceTicker = ({ token }: { token?: string | null }) => {
               >
                 Цены на работы
               </h2>
-              <p className="mt-0.5 text-[11px] leading-4 text-slate-500 dark:text-slate-400">
+              <p className="mt-0.5 text-xs leading-5 text-slate-500 dark:text-slate-400">
                 Из действующего прайса · итог после диагностики
               </p>
             </div>

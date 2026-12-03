@@ -11,6 +11,16 @@ body {
   background: #f4f6fc;
 }
 
+/*
+ * Публичный сайт: системный шрифт в обычном начертании выглядит слишком тонким
+ * на экранах с высокой плотностью. Более плотная база делает небольшие тексты
+ * читаемее; явные font-* утилиты по-прежнему задают нужный акцент.
+ */
+.public-site {
+  font-family: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  font-weight: 500;
+}
+
 .seasonal-scene-art {
   object-fit: cover;
   object-position: center;

@@ -76,7 +76,7 @@ export const PublicSiteShell = ({ children }: { children: ReactNode }) => {
 
   return (
     <PublicAuthDialogContext.Provider value={openAuthDialog}>
-      <div className="min-h-dvh bg-slate-50/55 text-slate-900 dark:bg-transparent dark:text-[#edf2ff] print:bg-white print:text-black">
+      <div className="public-site min-h-dvh bg-slate-50/55 text-slate-900 dark:bg-transparent dark:text-[#edf2ff] print:bg-white print:text-black">
         <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/90 shadow-sm backdrop-blur dark:border-[#26365f]/80 dark:bg-[#080e20]/85 print:hidden">
           <div className="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-4 px-4 md:px-8">
             <Link
@@ -86,7 +86,7 @@ export const PublicSiteShell = ({ children }: { children: ReactNode }) => {
               <BrandLogo className="size-12 rounded-xl border border-slate-200 shadow-[0_0_22px_rgba(37,99,235,0.18)] dark:border-[#304373]" />
               ЕНОТ СЕРВИС
             </Link>
-            <nav className="hidden items-center gap-1 md:flex" aria-label="Основная навигация">
+            <nav className="hidden items-center gap-1 xl:flex" aria-label="Основная навигация">
               <Link
                 to="/uslugi"
                 className="rounded-xl px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 dark:text-[#a8b5d4] dark:hover:bg-[#101a34]"
@@ -142,7 +142,7 @@ export const PublicSiteShell = ({ children }: { children: ReactNode }) => {
             </div>
           </div>
           <nav
-            className="flex gap-1 overflow-x-auto border-t border-slate-200/80 px-4 py-2 md:hidden dark:border-[#26365f]/80"
+            className="flex gap-1 overflow-x-auto border-t border-slate-200/80 px-4 py-2 xl:hidden dark:border-[#26365f]/80"
             aria-label="Навигация"
           >
             <Link
