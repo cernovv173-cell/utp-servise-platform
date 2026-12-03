@@ -314,7 +314,7 @@ export const MaxLogin = ({
               href="/privacy-policy.html"
               className="underline underline-offset-2 hover:text-blue-700"
             >
-              Политика конфиденциальности
+              Политика обработки персональных данных
             </a>
           </span>
         </p>

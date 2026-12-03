@@ -328,7 +328,7 @@ export const LoginExperience = ({
         href="/privacy-policy.html"
         className="mt-5 block text-center text-xs text-slate-500 underline underline-offset-4 hover:text-blue-700 dark:text-slate-400 dark:hover:text-cyan-300"
       >
-        Политика конфиденциальности
+        Политика обработки персональных данных
       </a>
     </div>
   );

@@ -13,6 +13,7 @@ import {
   createPublicAuthHref,
   getPublicAuthRequestFromSearch,
 } from "@/features/auth/public-auth-entry";
+import { CookieConsentNotice } from "@/features/legal/cookie-consent-notice";
 
 type OpenPublicAuthDialog = (intent: PublicAuthIntent, nextPath?: string) => void;
 
@@ -196,67 +197,92 @@ export const PublicSiteShell = ({ children }: { children: ReactNode }) => {
         </header>
         <main>{children}</main>
         <footer className="border-t border-slate-200/80 bg-white/70 dark:border-[#26365f]/80 dark:bg-[#080e20]/70 print:hidden">
-          <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-8 text-sm text-slate-500 sm:flex-row sm:items-center sm:justify-between md:px-8">
-            <div className="flex items-center gap-3">
-              <BrandLogo className="size-12 rounded-xl border border-slate-200 dark:border-[#304373]" />
-              <div>
-                <p className="text-lg font-semibold text-slate-800 dark:text-slate-200">
-                  ЕНОТ СЕРВИС
-                </p>
-                <p className="mt-1">Открытая информация о сервисе — без регистрации.</p>
+          <div className="mx-auto max-w-7xl px-4 py-8 md:px-8">
+            <div className="flex flex-col gap-4 text-sm text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-3">
+                <BrandLogo className="size-12 rounded-xl border border-slate-200 dark:border-[#304373]" />
+                <div>
+                  <p className="text-lg font-semibold text-slate-800 dark:text-slate-200">
+                    ЕНОТ СЕРВИС
+                  </p>
+                  <p className="mt-1">Открытая информация о сервисе — без регистрации.</p>
+                </div>
               </div>
+              <nav
+                className="flex flex-wrap items-center gap-3"
+                aria-label="Дополнительная навигация"
+              >
+                <Link
+                  to="/reviews"
+                  className="font-medium hover:text-blue-700 dark:hover:text-cyan-300"
+                >
+                  Отзывы
+                </Link>
+                <Link
+                  to="/work-stories"
+                  className="font-medium hover:text-blue-700 dark:hover:text-cyan-300"
+                >
+                  Примеры работ
+                </Link>
+                <Link
+                  to="/guides"
+                  className="font-medium hover:text-blue-700 dark:hover:text-cyan-300"
+                >
+                  Памятки
+                </Link>
+                <Link
+                  to="/about"
+                  className="font-medium hover:text-blue-700 dark:hover:text-cyan-300"
+                >
+                  О компании
+                </Link>
+                <Link
+                  to="/vk-news"
+                  className="font-medium hover:text-blue-700 dark:hover:text-cyan-300"
+                >
+                  Новости VK
+                </Link>
+                <AppInstallButton />
+                <PublicAuthTrigger
+                  intent="register"
+                  nextPath="/orders"
+                  className="font-semibold text-blue-700 hover:underline dark:text-cyan-300"
+                >
+                  Оформить заявку
+                </PublicAuthTrigger>
+              </nav>
             </div>
-            <nav
-              className="flex flex-wrap items-center gap-3"
-              aria-label="Дополнительная навигация"
-            >
-              <Link
-                to="/reviews"
-                className="font-medium hover:text-blue-700 dark:hover:text-cyan-300"
+            <div className="mt-6 border-t border-slate-200/80 pt-4 text-xs leading-6 text-slate-500 dark:border-[#26365f]/80 dark:text-[#8b9ac0]">
+              <p>© 2026 ЕНОТ СЕРВИС. Информация на сайте не является публичной офертой.</p>
+              <nav
+                aria-label="Документы по персональным данным"
+                className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1"
               >
-                Отзывы
-              </Link>
-              <Link
-                to="/work-stories"
-                className="font-medium hover:text-blue-700 dark:hover:text-cyan-300"
-              >
-                Примеры работ
-              </Link>
-              <Link
-                to="/guides"
-                className="font-medium hover:text-blue-700 dark:hover:text-cyan-300"
-              >
-                Памятки
-              </Link>
-              <Link
-                to="/about"
-                className="font-medium hover:text-blue-700 dark:hover:text-cyan-300"
-              >
-                О компании
-              </Link>
-              <a
-                href="/privacy-policy.html"
-                className="font-medium hover:text-blue-700 dark:hover:text-cyan-300"
-              >
-                Политика конфиденциальности
-              </a>
-              <Link
-                to="/vk-news"
-                className="font-medium hover:text-blue-700 dark:hover:text-cyan-300"
-              >
-                Новости VK
-              </Link>
-              <AppInstallButton />
-              <PublicAuthTrigger
-                intent="register"
-                nextPath="/orders"
-                className="font-semibold text-blue-700 hover:underline dark:text-cyan-300"
-              >
-                Оформить заявку
-              </PublicAuthTrigger>
-            </nav>
+                <a
+                  href="/privacy-policy.html"
+                  className="font-medium underline decoration-slate-300 underline-offset-2 hover:text-blue-700 dark:decoration-[#3b4d78] dark:hover:text-cyan-300"
+                >
+                  Политика обработки персональных данных
+                </a>
+                <span aria-hidden="true">·</span>
+                <a
+                  href="/personal-data-consent.html"
+                  className="font-medium underline decoration-slate-300 underline-offset-2 hover:text-blue-700 dark:decoration-[#3b4d78] dark:hover:text-cyan-300"
+                >
+                  Согласие на обработку
+                </a>
+                <span aria-hidden="true">·</span>
+                <a
+                  href="/cookie-policy.html"
+                  className="font-medium underline decoration-slate-300 underline-offset-2 hover:text-blue-700 dark:decoration-[#3b4d78] dark:hover:text-cyan-300"
+                >
+                  Cookie и рекомендательные технологии
+                </a>
+              </nav>
+            </div>
           </div>
         </footer>
+        <CookieConsentNotice />
       </div>
       <Modal
         open={Boolean(authRequest)}
