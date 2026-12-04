@@ -5,6 +5,7 @@ import {
   Gift,
   type LucideIcon,
   MessageSquareText,
+  Palette,
   Smartphone,
   Tag,
   UserCog,
@@ -65,6 +66,13 @@ const adminTools: Array<{
     title: "О компании",
     description: "Раздел «О компании» на сайте",
     icon: Building2,
+    permission: "company_settings",
+  },
+  {
+    to: "/admin/seasonal",
+    title: "Сезонное оформление",
+    description: "Весна, лето, осень или зима на сайте и в приложении",
+    icon: Palette,
     permission: "company_settings",
   },
   {

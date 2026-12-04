@@ -16,6 +16,7 @@ export type AdminManagementRoute =
   | "/admin/staff"
   | "/admin/loyalty"
   | "/admin/company"
+  | "/admin/seasonal"
   | "/admin/feedback"
   | "/admin/salary-reports"
   | "/news";
