@@ -17,6 +17,7 @@ import {
   getOrders,
   saveCustomerBusinessProfile,
 } from "@/lib/api";
+import { createPageHead } from "@/lib/seo";
 
 const BusinessPage = () => {
   const { token, user } = useAuth();
@@ -152,4 +153,13 @@ const BusinessPage = () => {
   );
 };
 
-export const Route = createFileRoute("/business")({ component: BusinessPage });
+export const Route = createFileRoute("/business")({
+  component: BusinessPage,
+  head: () =>
+    createPageHead({
+      title: "Бизнесу — ЕНОТ СЕРВИС",
+      description: "Обслуживание техники для организаций: заявки, история и документы.",
+      path: "/business",
+      noindex: true,
+    }),
+});

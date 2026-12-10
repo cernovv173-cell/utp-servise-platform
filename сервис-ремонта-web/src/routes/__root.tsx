@@ -13,6 +13,7 @@ import {
 } from "@/features/seasonal/use-seasonal-theme";
 
 import { DEFAULT_DESCRIPTION, DEFAULT_SOCIAL_IMAGE, DEFAULT_TITLE, SITE_NAME } from "@/lib/seo";
+import { useNoindex } from "@/lib/use-noindex";
 
 const RootComponent = () => {
   const seasonalTheme = useSeasonalTheme();
@@ -70,19 +71,23 @@ const RouteError = () => (
   </main>
 );
 
-const NotFound = () => (
-  <main className="grid min-h-dvh place-items-center px-6" id="main-content">
-    <section className="max-w-md text-center">
-      <BrandLogo className="mx-auto mb-5 size-20 rounded-2xl border border-neutral-200" />
-      <p className="text-lg font-bold">ЕНОТ СЕРВИС</p>
-      <p className="font-mono text-sm text-neutral-600">404</p>
-      <h1 className="mt-3 text-3xl font-semibold">Страница не найдена</h1>
-      <Link className="mt-6 inline-flex text-sm font-semibold text-neutral-950 underline" to="/">
-        На главную
-      </Link>
-    </section>
-  </main>
-);
+const NotFound = () => {
+  useNoindex("Страница не найдена — ЕНОТ СЕРВИС");
+
+  return (
+    <main className="grid min-h-dvh place-items-center px-6" id="main-content">
+      <section className="max-w-md text-center">
+        <BrandLogo className="mx-auto mb-5 size-20 rounded-2xl border border-neutral-200" />
+        <p className="text-lg font-bold">ЕНОТ СЕРВИС</p>
+        <p className="font-mono text-sm text-neutral-600">404</p>
+        <h1 className="mt-3 text-3xl font-semibold">Страница не найдена</h1>
+        <Link className="mt-6 inline-flex text-sm font-semibold text-neutral-950 underline" to="/">
+          На главную
+        </Link>
+      </section>
+    </main>
+  );
+};
 
 export const Route = createRootRoute({
   component: RootComponent,

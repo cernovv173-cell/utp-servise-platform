@@ -6,9 +6,7 @@ const logger = createLogger();
 const WORKER_INTERVAL_MILLISECONDS = 5_000;
 const DELIVERY_LOCK_MILLISECONDS = 90_000;
 const MAX_ATTEMPTS_PER_TICK = 20;
-const isSupportedOfferType = (
-  type: string,
-): type is "PROMOTION" | "GIVEAWAY" =>
+const isSupportedOfferType = (type: string): type is "PROMOTION" | "GIVEAWAY" =>
   type === "PROMOTION" || type === "GIVEAWAY";
 
 type ClaimedCustomerOfferPush = {

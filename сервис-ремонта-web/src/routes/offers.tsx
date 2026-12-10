@@ -16,6 +16,7 @@ import {
 
 import { type CustomerOffer, getCustomerOffers, participateInCustomerOffer } from "@/lib/api";
 import { useCurrentTime } from "@/lib/current-time";
+import { createPageHead } from "@/lib/seo";
 
 const formatDate = (value: string) => new Date(value).toLocaleString("ru-RU");
 
@@ -230,4 +231,13 @@ const OffersPage = () => {
   );
 };
 
-export const Route = createFileRoute("/offers")({ component: OffersPage });
+export const Route = createFileRoute("/offers")({
+  component: OffersPage,
+  head: () =>
+    createPageHead({
+      title: "Акции и розыгрыши — ЕНОТ СЕРВИС",
+      description: "Действующие акции и розыгрыши для клиентов сервиса.",
+      path: "/offers",
+      noindex: true,
+    }),
+});

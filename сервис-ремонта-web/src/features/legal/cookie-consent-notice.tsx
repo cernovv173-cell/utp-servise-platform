@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { BrandLogo } from "@/components/brand-logo";
+
 import {
   getCookieConsentStorage,
   hasActiveCookieConsent,

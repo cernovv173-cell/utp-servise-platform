@@ -13,6 +13,8 @@ import { BirthdayGreetingCard } from "@/features/news/birthday-greeting-card";
 import { TechnologyFactCard } from "@/features/news/technology-fact-card";
 import { getNewsWithNextTechnologyFact } from "@/features/news/technology-fact-query";
 
+import { createPageHead } from "@/lib/seo";
+
 const NewsPage = () => {
   const { token, user } = useAuth();
   const query = useQuery({
@@ -138,4 +140,13 @@ const NewsPage = () => {
     </AppShell>
   );
 };
-export const Route = createFileRoute("/news")({ component: NewsPage });
+export const Route = createFileRoute("/news")({
+  component: NewsPage,
+  head: () =>
+    createPageHead({
+      title: "Новости сервиса — ЕНОТ СЕРВИС",
+      description: "Объявления, акции и новости сервиса ЕНОТ СЕРВИС.",
+      path: "/news",
+      noindex: true,
+    }),
+});

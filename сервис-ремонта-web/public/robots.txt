@@ -2,6 +2,8 @@ User-agent: *
 Allow: /
 Disallow: /admin
 Disallow: /account
+Disallow: /business
+Disallow: /news
 Disallow: /orders
 Disallow: /support
 Disallow: /chats

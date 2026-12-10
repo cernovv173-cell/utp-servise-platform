@@ -35,6 +35,17 @@ export default defineConfig(({ mode }) => {
       ),
     },
     plugins: [tanstackRouter({ autoCodeSplitting: true }), react(), tailwindcss()],
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks: {
+            "react-vendor": ["react", "react-dom"],
+            router: ["@tanstack/react-router"],
+            query: ["@tanstack/react-query"],
+          },
+        },
+      },
+    },
     preview: server,
     resolve: {
       alias: {

@@ -24,7 +24,9 @@ const bodyOf = (response: { locals: { input?: unknown } }) =>
   (response.locals.input as { readonly body: z.infer<typeof arrivalEtaBody> })
     .body;
 
-export const createRepairArrivalEtaRouter = (database: DatabaseClient): Router => {
+export const createRepairArrivalEtaRouter = (
+  database: DatabaseClient,
+): Router => {
   const router = Router();
   const requireAuth = createRequireAuth(database);
 

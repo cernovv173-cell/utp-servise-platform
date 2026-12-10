@@ -47,9 +47,9 @@ android {
         manifestPlaceholders["VKIDRedirectScheme"] = "vk$vkIdAppId"
         applicationId = "ru.utp.servise"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 126
-        versionName = "1.5.86"
+        targetSdk = 36
+        versionCode = 127
+        versionName = "1.5.87"
     }
 
     buildFeatures {

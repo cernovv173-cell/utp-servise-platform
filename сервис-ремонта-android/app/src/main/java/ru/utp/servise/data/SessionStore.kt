@@ -34,11 +34,11 @@ class SessionStore(context: Context) {
         preferences.edit()
             .putString("token", Base64.encodeToString(encrypted, Base64.NO_WRAP))
             .putString("iv", Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
-            .commit()
+            .apply()
     }
 
     fun clear() {
-        preferences.edit().clear().commit()
+        preferences.edit().clear().apply()
     }
 
     private fun secretKey(): SecretKey {

@@ -1,5 +1,5 @@
 CODE_SIGN_STYLE = Automatic
-PRODUCT_BUNDLE_IDENTIFIER = com.example.webviewapp
+PRODUCT_BUNDLE_IDENTIFIER = ru.utp.servise
 // A real Apple Developer team is required for device signing.
 DEVELOPMENT_TEAM =
 #include? "Signing.local.xcconfig"

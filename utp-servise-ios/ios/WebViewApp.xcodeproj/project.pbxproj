@@ -195,11 +195,11 @@
 			baseConfigurationReference = B00000000000000000000007;
 			name = Debug;
 			buildSettings = {
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 127;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = WebViewApp/Info.plist;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				MARKETING_VERSION = 1.0.0;
+				MARKETING_VERSION = 1.5.87;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -214,11 +214,11 @@
 			baseConfigurationReference = B00000000000000000000007;
 			name = Release;
 			buildSettings = {
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 127;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = WebViewApp/Info.plist;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				MARKETING_VERSION = 1.0.0;
+				MARKETING_VERSION = 1.5.87;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				TARGETED_DEVICE_FAMILY = "1,2";

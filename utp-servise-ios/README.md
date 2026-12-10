@@ -2,7 +2,7 @@
 
 Two native applications load the same website using Android WebView and iOS WKWebView.
 The shared **config/mobile.json** currently points both platforms to the production website at
-`https://task.app.amazi.pro`. Both platforms package this exact file; no code generation or URL
+`https://xn----dtbhbq0ahshee.xn--p1ai`. Both platforms package this exact file; no code generation or URL
 synchronization is required. Change this URL only when intentionally switching the app's website.
 
 ## Platform support

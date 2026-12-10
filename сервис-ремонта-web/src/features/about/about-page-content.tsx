@@ -20,13 +20,7 @@ import { CampaignPlacement } from "@/features/campaigns/campaign-banner";
 import type { CompanyInfo } from "@/lib/api";
 
 import { AboutHero } from "./about-hero";
-import {
-  cardClass,
-  formatHours,
-  formatPhone,
-  labelClass,
-  phoneHref,
-} from "./about-ui";
+import { cardClass, formatHours, formatPhone, labelClass, phoneHref } from "./about-ui";
 import { extractCompanyHighlights, parseCompanyHistory } from "./company-history";
 import { classifyCompanyMedia } from "./company-media";
 

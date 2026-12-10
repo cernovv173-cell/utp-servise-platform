@@ -147,49 +147,49 @@ export const PublicSiteShell = ({ children }: { children: ReactNode }) => {
           >
             <Link
               to="/uslugi"
-              className="shrink-0 rounded-lg px-3 py-2 text-xs font-medium text-slate-600 dark:text-[#a8b5d4]"
+              className="inline-flex min-h-10 shrink-0 items-center rounded-lg px-3 py-2 text-xs font-medium text-slate-600 dark:text-[#a8b5d4]"
             >
               Услуги
             </Link>
             <a
               href="/#reviews"
-              className="shrink-0 rounded-lg px-3 py-2 text-xs font-medium text-slate-600 dark:text-[#a8b5d4]"
+              className="inline-flex min-h-10 shrink-0 items-center rounded-lg px-3 py-2 text-xs font-medium text-slate-600 dark:text-[#a8b5d4]"
             >
               Отзывы
             </a>
             <Link
               to="/work-stories"
-              className="shrink-0 rounded-lg px-3 py-2 text-xs font-medium text-slate-600 dark:text-[#a8b5d4]"
+              className="inline-flex min-h-10 shrink-0 items-center rounded-lg px-3 py-2 text-xs font-medium text-slate-600 dark:text-[#a8b5d4]"
             >
               Примеры работ
             </Link>
             <Link
               to="/guides"
-              className="shrink-0 rounded-lg px-3 py-2 text-xs font-medium text-slate-600 dark:text-[#a8b5d4]"
+              className="inline-flex min-h-10 shrink-0 items-center rounded-lg px-3 py-2 text-xs font-medium text-slate-600 dark:text-[#a8b5d4]"
             >
               Памятки
             </Link>
             <Link
               to="/about"
-              className="shrink-0 rounded-lg px-3 py-2 text-xs font-medium text-slate-600 dark:text-[#a8b5d4]"
+              className="inline-flex min-h-10 shrink-0 items-center rounded-lg px-3 py-2 text-xs font-medium text-slate-600 dark:text-[#a8b5d4]"
             >
               О компании
             </Link>
             <Link
               to="/shop"
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-slate-600 dark:text-[#a8b5d4]"
+              className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-slate-600 dark:text-[#a8b5d4]"
             >
               <ShoppingBag size={14} aria-hidden="true" /> Магазин
             </Link>
             <Link
               to="/vk-news"
-              className="shrink-0 rounded-lg px-3 py-2 text-xs font-medium text-slate-600 dark:text-[#a8b5d4]"
+              className="inline-flex min-h-10 shrink-0 items-center rounded-lg px-3 py-2 text-xs font-medium text-slate-600 dark:text-[#a8b5d4]"
             >
               Новости VK
             </Link>
             <PublicAuthTrigger
               intent="login"
-              className="shrink-0 rounded-lg px-3 py-2 text-xs font-medium text-slate-600 dark:text-[#a8b5d4]"
+              className="inline-flex min-h-10 shrink-0 items-center rounded-lg px-3 py-2 text-xs font-medium text-slate-600 dark:text-[#a8b5d4]"
             >
               Войти
             </PublicAuthTrigger>

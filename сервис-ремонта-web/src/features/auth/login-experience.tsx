@@ -94,8 +94,7 @@ export const LoginExperience = ({
             {
               privacyPolicyVersion: legalDocumentVersions.privacyPolicy,
               personalDataConsentVersion: legalDocumentVersions.personalDataConsent,
-              distributionConsentVersion:
-                legalDocumentVersions.personalDataDistributionConsent,
+              distributionConsentVersion: legalDocumentVersions.personalDataDistributionConsent,
               source: "WEB",
             },
           )

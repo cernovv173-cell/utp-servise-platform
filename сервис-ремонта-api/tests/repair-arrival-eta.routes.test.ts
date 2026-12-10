@@ -1,5 +1,5 @@
-import assert from "node:assert/strict";
 import express from "express";
+import assert from "node:assert/strict";
 import { once } from "node:events";
 import test from "node:test";
 
@@ -74,8 +74,9 @@ const startEtaApp = async (
     },
   };
   const database = {
-    $transaction: async <T>(callback: (client: typeof transaction) => Promise<T>) =>
-      callback(transaction),
+    $transaction: async <T>(
+      callback: (client: typeof transaction) => Promise<T>,
+    ) => callback(transaction),
     session: {
       findUnique: async ({ where }: { where: { tokenHash: string } }) => {
         const user =
@@ -84,9 +85,7 @@ const startEtaApp = async (
             : where.tokenHash === hashSessionToken(administratorToken)
               ? administrator
               : null;
-        return user
-          ? { expiresAt: new Date(Date.now() + 60_000), user }
-          : null;
+        return user ? { expiresAt: new Date(Date.now() + 60_000), user } : null;
       },
     },
     user: { findMany: async () => [] },
@@ -110,11 +109,7 @@ const startEtaApp = async (
   };
 };
 
-const updateEta = (
-  baseUrl: string,
-  token: string,
-  eta: string | null,
-) =>
+const updateEta = (baseUrl: string, token: string, eta: string | null) =>
   fetch(`${baseUrl}/orders/${orderId}/arrival-eta`, {
     method: "PATCH",
     headers: {

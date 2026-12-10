@@ -25,6 +25,35 @@ import {
   MobileSectionNavigation,
 } from "@/features/navigation/section-navigation";
 
+import { useNoindex } from "@/lib/use-noindex";
+
+const AuthRequiredNotice = () => {
+  useNoindex("Вход в аккаунт — ЕНОТ СЕРВИС");
+
+  return (
+    <main className="grid min-h-dvh place-items-center bg-slate-50/35 p-6 dark:bg-slate-950/35">
+      <section className="w-full max-w-lg rounded-3xl border border-slate-200 bg-white/90 p-8 text-center shadow-sm backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/90">
+        <BrandLogo className="mx-auto size-14 rounded-2xl border border-slate-200" />
+        <h1 className="mt-5 text-2xl font-semibold text-slate-950 dark:text-white">
+          Войдите в ЕНОТ СЕРВИС
+        </h1>
+        <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
+          Заявки, история ремонта и новости доступны после входа в аккаунт.
+        </p>
+        <a
+          href={createPublicAuthHref("login")}
+          className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-blue-600 px-5 font-semibold text-white hover:bg-blue-700"
+        >
+          Войти или зарегистрироваться
+        </a>
+        <div className="mt-4">
+          <AppInstallButton />
+        </div>
+      </section>
+    </main>
+  );
+};
+
 export const AppShell = ({ active, children }: { active: string; children: ReactNode }) => {
   const { user, ready, logout } = useAuth();
   const queryClient = useQueryClient();
@@ -33,30 +62,7 @@ export const AppShell = ({ active, children }: { active: string; children: React
     return (
       <div className="grid min-h-dvh place-items-center text-slate-500">Загружаем профиль…</div>
     );
-  if (!user) {
-    return (
-      <main className="grid min-h-dvh place-items-center bg-slate-50/35 p-6 dark:bg-slate-950/35">
-        <section className="w-full max-w-lg rounded-3xl border border-slate-200 bg-white/90 p-8 text-center shadow-sm backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/90">
-          <BrandLogo className="mx-auto size-14 rounded-2xl border border-slate-200" />
-          <h1 className="mt-5 text-2xl font-semibold text-slate-950 dark:text-white">
-            Войдите в ЕНОТ СЕРВИС
-          </h1>
-          <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
-            Заявки, история ремонта и новости доступны после входа в аккаунт.
-          </p>
-          <a
-            href={createPublicAuthHref("login")}
-            className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-blue-600 px-5 font-semibold text-white hover:bg-blue-700"
-          >
-            Войти или зарегистрироваться
-          </a>
-          <div className="mt-4">
-            <AppInstallButton />
-          </div>
-        </section>
-      </main>
-    );
-  }
+  if (!user) return <AuthRequiredNotice />;
 
   const navigationGroups = getNavigationGroupsForUser(user);
   const helpNavigationLinks = getHelpNavigationLinksForUser(user);
