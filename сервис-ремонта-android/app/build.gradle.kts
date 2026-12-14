@@ -48,8 +48,8 @@ android {
         applicationId = "ru.utp.servise"
         minSdk = 26
         targetSdk = 36
-        versionCode = 128
-        versionName = "1.5.88"
+        versionCode = 129
+        versionName = "1.5.89"
     }
 
     buildFeatures {
