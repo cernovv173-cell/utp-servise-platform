@@ -42,7 +42,17 @@ RUN --mount=type=secret,id=application_environment,required=false \
   pnpm run build; \
   rm -f .env.production.local
 
-FROM ghcr.io/static-web-server/static-web-server:2.41.0-alpine@sha256:58e12f1502be7b68cf492e27582a81634583f3389005e94ce44729cc1464a941 AS production
+FROM ghcr.io/static-web-server/static-web-server:2.41.0-alpine@sha256:58e12f1502be7b68cf492e27582a81634583f3389005e94ce44729cc1464a941 AS server
+
+# The published image must expose exactly one TCP port, so start from a clean
+# image configuration: the server image itself declares 80/tcp, which the
+# unprivileged process cannot bind.
+FROM scratch AS production
+
+COPY --from=server / /
+
+ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+ENV PORT=8080
 
 ENV SERVER_FALLBACK_PAGE=/app/dist/index.html
 ENV SERVER_HEALTH=true
@@ -55,5 +65,6 @@ COPY --from=build --chown=65532:65532 /app/sws.toml /app/sws.toml
 
 USER 65532:65532
 
-ENTRYPOINT []
+EXPOSE 8080
+
 CMD ["sh", "-c", "exec static-web-server --port \"$PORT\""]

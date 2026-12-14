@@ -45,6 +45,7 @@ FROM ${AMAZI_RUNTIME_BASE_IMAGE} AS production
 
 ENV COREPACK_HOME=/opt/corepack
 ENV NODE_ENV=production
+ENV PORT=3000
 
 WORKDIR /app
 
@@ -56,5 +57,7 @@ RUN mkdir -p "$COREPACK_HOME" \
 COPY --from=build --chown=65532:65532 /app /app
 
 USER 65532:65532
+
+EXPOSE 3000
 
 CMD ["pnpm", "start"]
