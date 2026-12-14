@@ -179,7 +179,7 @@ Release-вариант подписывается только при задан
 
 VK ID Android использует официальный SDK `com.vk.id:vkid:2.7.3` из репозитория VK Nexus. В debug-сборке вход через VK можно включать локальными `VK_ID_APP_ID` и `VK_ID_CLIENT_SECRET`. В release эти manifest placeholders и `VK_ID_APP_ID` намеренно очищаются: client secret можно извлечь из распространяемого APK, поэтому вход через VK ID в релизе отключён. Остальные способы входа остаются доступны. Не включайте VK ID в release, пока авторизация не будет переведена на схему без секрета в мобильном клиенте.
 
-Production API доступен на `https://merge.app.amazi.pro`; `/health` отвечает HTTP 200. APK от `assembleDebug` предназначен только для разработки и не годится для публикации.
+Production API доступен на `https://610ebc12-f799-5493-b3c4-7a08382e538c.projects.amazi.pro`; `/health` отвечает HTTP 200. Адрес задаётся переменной `UTP_API_BASE_URL` и зашивается в APK при сборке, поэтому при смене адреса нужен новый APK. APK от `assembleDebug` предназначен только для разработки и не годится для публикации.
 
 Чтобы включить push в Android-сборке, задайте `UTP_FIREBASE_ANDROID_CONFIG_JSON` с конфигурацией Firebase Android-приложения `ru.utp.servise`. На API для отправки уведомлений нужна отдельная серверная переменная `FCM_SERVICE_ACCOUNT_JSON`. Если Firebase-конфигурация не задана, Android APK всё равно собирается, но push-доставка недоступна.
 
@@ -188,7 +188,7 @@ Production API доступен на `https://merge.app.amazi.pro`; `/health` о
 Подробные правила выезда, диагностики, оплаты мастеру и выдачи в сервисе описаны в
 [`../docs/repair-visit-scenario.md`](../docs/repair-visit-scenario.md).
 
-Production API доступен на `https://merge.app.amazi.pro`; `/health` используется для проверки состояния. Игровые маршруты и 10 таблиц прогресса удаляются; ранее начисленные игровые баллы остаются в журнале бонусов. `assembleDebug` предназначен только для разработки; APK в RuStore не загружается автоматически. Для push нужны Firebase-конфигурация Android-клиента и серверный ключ.
+Production API доступен на `https://610ebc12-f799-5493-b3c4-7a08382e538c.projects.amazi.pro`; `/health` используется для проверки состояния. Игровые маршруты и 10 таблиц прогресса удаляются; ранее начисленные игровые баллы остаются в журнале бонусов. `assembleDebug` предназначен только для разработки; APK в RuStore не загружается автоматически. Для push нужны Firebase-конфигурация Android-клиента и серверный ключ.
 
 ## Giveaway rewards
 
