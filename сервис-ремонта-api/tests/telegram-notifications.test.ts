@@ -72,12 +72,12 @@ test("uses the managed outbound proxy without exposing its credentials", async (
   };
   const originalFetch = globalThis.fetch;
   process.env.TELEGRAM_BOT_TOKEN = "test-token-only-not-a-live-credential";
-  process.env.AMAZI_PROXY_URL = "https://proxy.test.invalid";
+  process.env.AMAZI_PROXY_URL = "https://proxy.test.invalid/";
   process.env.AMAZI_PROXY_KEY = "test-proxy-key";
   let proxyCalls = 0;
   globalThis.fetch = async (input, init) => {
     proxyCalls += 1;
-    assert.equal(String(input), "https://proxy.test.invalid");
+    assert.equal(String(input), "https://proxy.test.invalid/v1/outbound-proxy");
     assert.equal(
       new Headers(init?.headers).get("authorization"),
       "Bearer test-proxy-key",

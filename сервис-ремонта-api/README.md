@@ -580,7 +580,10 @@ and skips customers who have not linked the relevant channel.
 
 Production startup checks `getWebhookInfo` before registering the configured `TELEGRAM_WEBHOOK_URL`.
 It registers only when Telegram has no webhook, leaves an existing different webhook untouched, and
-never switches the bot to `getUpdates` polling. The Telegram token is bound only to the API.
+never switches the bot to `getUpdates` polling. The Telegram token is bound only to the API. When
+Amazi outbound access is needed, set `AMAZI_PROXY_URL` and `AMAZI_PROXY_KEY` together; the API posts
+Telegram Bot API requests to the gateway's `/v1/outbound-proxy` endpoint. Without both values, it
+uses direct HTTPS.
 
 MAX links use the bot's username from `GET /me` and the official `https://max.ru/<botName>?start=<payload>`
 deep-link format. The MAX webhook handles `bot_started` link confirmations and `bot_stopped` disconnects;

@@ -70,7 +70,7 @@ const telegramRequest = async <T>(
   let response: Response;
   try {
     response = proxyConfigured
-      ? await fetch(proxyUrl!, {
+      ? await fetch(new URL("/v1/outbound-proxy", proxyUrl!), {
           method: "POST",
           headers: {
             authorization: `Bearer ${proxyKey}`,
