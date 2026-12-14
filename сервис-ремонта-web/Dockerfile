@@ -16,12 +16,18 @@ FROM ${AMAZI_RUNTIME_BASE_IMAGE} AS build
 
 WORKDIR /app
 
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+# The build context is the repository root, so every path starts with the app directory.
+ARG APP_DIR=сервис-ремонта-web
+
+COPY ${APP_DIR}/package.json \
+     ${APP_DIR}/pnpm-lock.yaml \
+     ${APP_DIR}/pnpm-workspace.yaml \
+     ./
 
 RUN corepack enable \
   && pnpm install --frozen-lockfile
 
-COPY . .
+COPY ${APP_DIR}/ ./
 
 ARG AMAZI_BUILD_REVISION=local
 

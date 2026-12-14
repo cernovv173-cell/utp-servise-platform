@@ -17,13 +17,20 @@ FROM ${AMAZI_RUNTIME_BASE_IMAGE} AS build
 
 WORKDIR /app
 
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml prisma.config.ts ./
-COPY prisma ./prisma
+# The build context is the repository root, so every path starts with the app directory.
+ARG APP_DIR=сервис-ремонта-api
+
+COPY ${APP_DIR}/package.json \
+     ${APP_DIR}/pnpm-lock.yaml \
+     ${APP_DIR}/pnpm-workspace.yaml \
+     ${APP_DIR}/prisma.config.ts \
+     ./
+COPY ${APP_DIR}/prisma ./prisma
 
 RUN corepack enable \
   && pnpm install --frozen-lockfile
 
-COPY . .
+COPY ${APP_DIR}/ ./
 
 ARG AMAZI_BUILD_REVISION=local
 
