@@ -1,2 +1,7 @@
 # Local pnpm package cache
 /.pnpm-store/
+
+# Build outputs and agent scratch, not release content
+.tmp/
+.amazi-artifacts/
+сервис-ремонта-android/*.apk
