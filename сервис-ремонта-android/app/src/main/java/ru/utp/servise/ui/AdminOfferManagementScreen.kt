@@ -380,9 +380,17 @@ fun AdminOfferManagementScreen(
                     )
                 },
                 onDraw = {
+                    val configuredRewardCount = configuredOfferRewardCount(offer)
+                    val participants = offer.participantCount
                     confirmation = OfferConfirmation(
                         "Выбрать победителей?",
-                        "После жеребьёвки победителей нельзя поменять.",
+                        if (participants < configuredRewardCount) {
+                            "Участников: $participants. Будут разыграны $participants из " +
+                                "$configuredRewardCount призовых мест. " +
+                                "После жеребьёвки победителей нельзя поменять."
+                        } else {
+                            "После жеребьёвки победителей нельзя поменять."
+                        },
                         { AdminMarketingApi.drawOffer(token, offer.id) },
                     )
                 },

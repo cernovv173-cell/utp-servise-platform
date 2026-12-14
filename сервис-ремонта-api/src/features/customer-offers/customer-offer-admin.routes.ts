@@ -243,11 +243,11 @@ export const registerCustomerOfferAdminRoutes = (
             "Укажите награду хотя бы для одного места перед жеребьёвкой.",
           );
         }
-        if (entries.length < rewardPlacesCount) {
+        if (entries.length === 0) {
           throw new HttpError(
             409,
-            "GIVEAWAY_NEEDS_ENOUGH_ENTRIES",
-            `Для розыгрыша ${rewardPlacesCount} мест нужно не менее ${rewardPlacesCount} участников.`,
+            "GIVEAWAY_NO_ENTRIES",
+            "В розыгрыше нет участников — жеребьёвка станет доступна после первой записи.",
           );
         }
 
@@ -310,7 +310,13 @@ export const registerCustomerOfferAdminRoutes = (
         }
         if (offer.resultsPublishedAt) return adminOfferResponse(offer);
         const rewardPlacesCount = getConfiguredCustomerOfferRewardCount(offer);
-        const hasCompleteResults = offer.entries.length === rewardPlacesCount;
+        const expectedWinnersCount = Math.min(
+          rewardPlacesCount,
+          offer._count.entries,
+        );
+        const hasCompleteResults =
+          expectedWinnersCount > 0 &&
+          offer.entries.length === expectedWinnersCount;
         if (!hasCompleteResults) {
           throw new HttpError(
             409,

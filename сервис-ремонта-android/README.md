@@ -195,4 +195,5 @@ Production API доступен на `https://610ebc12-f799-5493-b3c4-7a08382e53
 In the offer editor, administrators may configure one, two, or three sequential prize places. The
 first place needs a prize description and/or points; later places can be omitted, but a third place
 requires a second. Prize photos are optional. Published cards show configured places only, and the
-server draws the configured number of giveaway winners.
+server draws up to the configured number of giveaway winners — even one or two participants can be
+drawn, with the remaining places left unawarded.

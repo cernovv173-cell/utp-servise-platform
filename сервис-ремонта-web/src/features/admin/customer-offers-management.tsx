@@ -163,7 +163,8 @@ export const CustomerOffersManagement = () => {
       showNotice("Победители выбраны. Проверьте призовые места и отдельно опубликуйте результаты.");
       await refresh();
     },
-    onError: () => showError("Не удалось выбрать победителей. Проверьте срок и число участников."),
+    onError: () =>
+      showError("Не удалось выбрать победителей. Проверьте срок розыгрыша и наличие участников."),
   });
 
   const publishResults = useMutation({
@@ -333,15 +334,16 @@ export const CustomerOffersManagement = () => {
                 {offer.type === "GIVEAWAY" &&
                   ended &&
                   !offer.drawnAt &&
-                  (offer.participantCount < getConfiguredRewardCount(offer) ? (
+                  (offer.participantCount === 0 ? (
                     <p className="text-xs text-amber-700 dark:text-amber-300">
-                      Для выбора {getConfiguredRewardCount(offer)} мест нужно не менее{" "}
-                      {getConfiguredRewardCount(offer)} участников.
+                      Пока нет участников — жеребьёвка станет доступна после первой записи.
                     </p>
                   ) : confirmDrawId === offer.id ? (
                     <div className="flex flex-wrap items-center gap-2 text-sm">
                       <span>
-                        Случайно выбрать до {getConfiguredRewardCount(offer)} призовых мест?
+                        {offer.participantCount < getConfiguredRewardCount(offer)
+                          ? `Участников: ${offer.participantCount}. Разыграть ${offer.participantCount} из ${getConfiguredRewardCount(offer)} призовых мест?`
+                          : `Случайно выбрать до ${getConfiguredRewardCount(offer)} призовых мест?`}
                       </span>
                       <button
                         type="button"

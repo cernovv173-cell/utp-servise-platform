@@ -981,6 +981,125 @@ test("customers join once, and administrators draw and publish three distinct wi
   assert.equal(harness.winnerPushDeliveries.length, 3);
 });
 
+test("giveaway draws available places when there are fewer participants than prizes", async (t) => {
+  const harness = createHarness();
+  await once(harness.server, "listening");
+  t.after(() => harness.server.close());
+  const address = harness.server.address();
+  assert.ok(address && typeof address !== "string");
+  const baseUrl = `http://127.0.0.1:${address.port}/api`;
+  const headers = (token: string) => ({ authorization: `Bearer ${token}` });
+
+  harness.entries.splice(2, 1);
+  assert.equal(harness.entries.length, 2);
+
+  const draw = await fetch(`${baseUrl}/admin/offers/${giveawayId}/draw`, {
+    method: "POST",
+    headers: headers(adminToken),
+  });
+  assert.equal(draw.status, 200);
+  const drawnOffer = (await draw.json()).offer;
+  assert.equal(drawnOffer.winners.length, 2);
+  assert.deepEqual(
+    drawnOffer.winners.map((winner: { place: number }) => winner.place),
+    [1, 2],
+  );
+  assert.deepEqual(
+    drawnOffer.winners.map(
+      (winner: { bonusPoints: number }) => winner.bonusPoints,
+    ),
+    [400, 200],
+  );
+
+  const publish = await fetch(
+    `${baseUrl}/admin/offers/${giveawayId}/publish-results`,
+    {
+      method: "POST",
+      headers: headers(adminToken),
+    },
+  );
+  assert.equal(publish.status, 200);
+  const publishedOffer = (await publish.json()).offer;
+  assert.equal(publishedOffer.resultsPublishedAt !== null, true);
+  assert.equal(publishedOffer.winners.length, 2);
+  assert.equal(harness.loyaltyTransactions.length, 2);
+  assert.deepEqual(
+    harness.loyaltyTransactions
+      .map((item) => item.points)
+      .sort((left, right) => Number(left) - Number(right)),
+    [200, 400],
+  );
+  assert.equal(harness.winnerPushDeliveries.length, 2);
+
+  const publicResults = await fetch(`${baseUrl}/public/offers`);
+  assert.equal(publicResults.status, 200);
+  const completedOffer = (await publicResults.json()).completedOffers.find(
+    (offer: { id: string }) => offer.id === giveawayId,
+  );
+  assert.deepEqual(
+    completedOffer.winners.map(
+      ({ place, prize }: { place: number; prize: string | null }) => ({
+        place,
+        prize,
+      }),
+    ),
+    [
+      { place: 1, prize: "Приз 1-го места" },
+      { place: 2, prize: "Приз 2-го места" },
+    ],
+  );
+});
+
+test("a single giveaway participant wins first place, and a giveaway without entries cannot be drawn", async (t) => {
+  const harness = createHarness();
+  await once(harness.server, "listening");
+  t.after(() => harness.server.close());
+  const address = harness.server.address();
+  assert.ok(address && typeof address !== "string");
+  const baseUrl = `http://127.0.0.1:${address.port}/api`;
+  const headers = (token: string) => ({ authorization: `Bearer ${token}` });
+
+  harness.entries.splice(0, harness.entries.length);
+  const emptyDraw = await fetch(`${baseUrl}/admin/offers/${giveawayId}/draw`, {
+    method: "POST",
+    headers: headers(adminToken),
+  });
+  assert.equal(emptyDraw.status, 409);
+  assert.equal((await emptyDraw.json()).error.code, "GIVEAWAY_NO_ENTRIES");
+
+  harness.entries.push({
+    id: "entry-single",
+    offerId: giveawayId,
+    customerId: "customer-user",
+    joinedAt: new Date(),
+    place: null,
+  });
+  const draw = await fetch(`${baseUrl}/admin/offers/${giveawayId}/draw`, {
+    method: "POST",
+    headers: headers(adminToken),
+  });
+  assert.equal(draw.status, 200);
+  const drawnOffer = (await draw.json()).offer;
+  assert.equal(drawnOffer.winners.length, 1);
+  assert.equal(drawnOffer.winners[0].place, 1);
+  assert.equal(drawnOffer.winners[0].displayName, "Клиент Один");
+  assert.equal(drawnOffer.winners[0].bonusPoints, 400);
+
+  const publish = await fetch(
+    `${baseUrl}/admin/offers/${giveawayId}/publish-results`,
+    {
+      method: "POST",
+      headers: headers(adminToken),
+    },
+  );
+  assert.equal(publish.status, 200);
+  const publishedOffer = (await publish.json()).offer;
+  assert.equal(publishedOffer.winners.length, 1);
+  assert.equal(harness.loyaltyTransactions.length, 1);
+  assert.equal(harness.loyaltyTransactions[0]?.points, 400);
+  assert.equal(harness.winnerPushDeliveries.length, 1);
+});
+
 test("legacy quiz records are hidden and cannot be joined", async (t) => {
   const harness = createHarness();
   await once(harness.server, "listening");

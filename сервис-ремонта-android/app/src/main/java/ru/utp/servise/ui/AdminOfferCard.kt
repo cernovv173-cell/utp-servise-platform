@@ -31,6 +31,13 @@ internal data class OfferConfirmation(
     val action: () -> Any?,
 )
 
+internal fun configuredOfferRewardCount(offer: CustomerOffer): Int =
+    listOf(
+        offer.firstPlacePrize to offer.firstPlacePoints,
+        offer.secondPlacePrize to offer.secondPlacePoints,
+        offer.thirdPlacePrize to offer.thirdPlacePoints,
+    ).takeWhile { (prize, points) -> !prize.isNullOrBlank() || points > 0 }.size
+
 @Composable
 internal fun AdminOfferCard(
     offer: CustomerOffer,
@@ -56,9 +63,7 @@ internal fun AdminOfferCard(
         Triple(offer.secondPlacePrize, offer.secondPlacePoints, offer.secondPlacePrizeImageId),
         Triple(offer.thirdPlacePrize, offer.thirdPlacePoints, offer.thirdPlacePrizeImageId),
     )
-    val configuredRewardCount = rewardRows.takeWhile { reward ->
-        !reward.first.isNullOrBlank() || reward.second > 0
-    }.size
+    val configuredRewardCount = configuredOfferRewardCount(offer)
     val canDraw = isPrizeOffer && offer.drawnAt == null &&
         offer.endsAt.let { runCatching { Instant.parse(it).isBefore(Instant.now()) }.getOrDefault(false) }
     val hasUnpublishedResults = isPrizeOffer && offer.drawnAt != null && offer.resultsPublishedAt == null
@@ -135,10 +140,16 @@ internal fun AdminOfferCard(
                 TextButton(onClick = onDelete, enabled = !busy) { Text("Удалить") }
             }
             if (canDraw) {
+                if (configuredRewardCount > 0 && offer.participantCount == 0) {
+                    Text(
+                        "Пока нет участников — жеребьёвка станет доступна после первой записи.",
+                        color = UtpMuted,
+                        fontSize = 11.sp,
+                    )
+                }
                 Button(
                     onClick = onDraw,
-                    enabled = !busy && configuredRewardCount > 0 &&
-                        offer.participantCount >= configuredRewardCount,
+                    enabled = !busy && configuredRewardCount > 0 && offer.participantCount > 0,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text("Выбрать победителей")

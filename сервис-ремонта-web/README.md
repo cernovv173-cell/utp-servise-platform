@@ -459,5 +459,6 @@ configured for Web.
 
 Administrators can configure rewards for one, two, or three sequential places. The first place needs
 a prize description and/or points; second and third places may be left blank (a third requires a
-second). Photos are optional. The public offer card shows only configured places, and the draw uses
-the configured count. Promotions do not have prize places.
+second). Photos are optional. The public offer card shows only configured places, and the draw
+requires at least one participant: with fewer participants than places, the top places are drawn
+among them and the rest stay unawarded. Promotions do not have prize places.

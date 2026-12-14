@@ -720,7 +720,9 @@ participation remain available only through authenticated customer/admin endpoin
 A giveaway may define one, two, or three sequential prize places. The first place must have a prize
 description and/or bonus points; later places are optional, but configured places cannot have gaps.
 Prize photos are optional and stored separately from the offer. After a giveaway closes, an
-administrator draws the configured number of distinct participants and publishes the results.
+administrator draws up to the configured number of distinct participants (at least one participant
+is required) and publishes the results. When there are fewer participants than prize places, the
+available participants receive the top places and the remaining places stay unawarded.
 Publishing credits configured bonus points to the loyalty ledger in the same transaction; a unique
 ledger key prevents duplicate awards if results are published again. Promotions do not use prize
 places. Administrators can upload, replace, or remove JPEG, PNG, and WebP prize images up to 5 MB.
