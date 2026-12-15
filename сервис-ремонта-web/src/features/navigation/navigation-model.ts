@@ -93,7 +93,7 @@ export const getNavigationGroupsForUser = (user: User): NavigationGroup[] => {
   }
   if (hasPermission(user, "repairs")) {
     links.push(
-      { to: "/orders", label: "Назначенные заявки", compactLabel: "Заявки", icon: ClipboardList },
+      { to: "/orders", label: "Назначенные заявки", compactLabel: "Заявки", icon: Wrench },
       { to: "/checks", label: "Чеки и выдача", compactLabel: "Чеки", icon: FileText },
       { to: "/salary", label: "Мои начисления", compactLabel: "Начисления", icon: Wallet },
     );

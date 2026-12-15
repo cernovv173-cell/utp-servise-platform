@@ -33,7 +33,7 @@ const DesktopNavigationLink = ({
       to={item.to}
       title={dense ? item.label : undefined}
       aria-current={isActive ? "page" : undefined}
-      className={`flex items-center rounded-xl border font-medium transition ${dense ? "min-h-10 gap-2.5 px-2 text-[13px]" : "min-h-11 gap-3 px-3 text-sm"} ${isActive ? "border-blue-100 bg-blue-50 text-blue-700 dark:border-[#405cc0]/50 dark:bg-[#17264b] dark:text-[#92eaff] dark:shadow-[inset_0_0_18px_rgba(77,120,255,0.12)]" : "border-transparent text-slate-600 hover:bg-slate-100 dark:text-[#a8b5d4] dark:hover:border-[#26365f] dark:hover:bg-[#101a34]"}`}
+      className={`flex items-center rounded-xl border font-medium transition ${dense ? "min-h-9 gap-2.5 px-2 text-[13px]" : "min-h-10 gap-3 px-3 text-sm"} ${isActive ? "border-blue-100 bg-blue-50 text-blue-700 dark:border-[#405cc0]/50 dark:bg-[#17264b] dark:text-[#92eaff] dark:shadow-[inset_0_0_18px_rgba(77,120,255,0.12)]" : "border-transparent text-slate-600 hover:bg-slate-100 dark:text-[#a8b5d4] dark:hover:border-[#26365f] dark:hover:bg-[#101a34]"}`}
     >
       <Icon size={dense ? 16 : 18} aria-hidden="true" />
       <span className="min-w-0 truncate">{item.label}</span>
@@ -59,7 +59,7 @@ const DesktopHelpNavigation = ({
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
         aria-controls="sidebar-help-links"
-        className="flex min-h-9 w-full items-center gap-2 rounded-xl px-2 text-left text-[13px] font-semibold text-slate-700 transition hover:bg-slate-100 dark:text-[#c9d7f7] dark:hover:bg-[#101a34]"
+        className="flex min-h-8 w-full items-center gap-2 rounded-xl px-2 text-left text-[13px] font-semibold text-slate-700 transition hover:bg-slate-100 dark:text-[#c9d7f7] dark:hover:bg-[#101a34]"
       >
         <LifeBuoy size={16} aria-hidden="true" className="text-blue-600 dark:text-[#77e7ff]" />
         <span className="min-w-0 flex-1 truncate">Помощь</span>
@@ -89,10 +89,10 @@ export const DnsConfiguratorLink = ({ mobile = false }: { mobile?: boolean }) =>
     className={
       mobile
         ? "flex min-h-11 items-center gap-3 rounded-md px-3 text-sm text-slate-700 outline-none hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-slate-200 dark:hover:bg-slate-800"
-        : "flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-slate-600 transition hover:bg-slate-100 dark:text-[#a8b5d4] dark:hover:border-[#26365f] dark:hover:bg-[#101a34]"
+        : "flex min-h-9 items-center gap-2.5 rounded-xl px-3 text-[13px] font-medium text-slate-600 transition hover:bg-slate-100 dark:text-[#a8b5d4] dark:hover:border-[#26365f] dark:hover:bg-[#101a34]"
     }
   >
-    <Cpu size={mobile ? 17 : 18} aria-hidden="true" />
+    <Cpu size={mobile ? 17 : 16} aria-hidden="true" />
     <span>Конфигуратор ПК</span>
     <ExternalLink size={14} aria-hidden="true" />
   </a>
@@ -109,7 +109,7 @@ export const DesktopSectionNavigation = ({
 }) => (
   <nav
     aria-label="Разделы приложения"
-    className="mt-5 min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain pr-1"
+    className="app-sidebar-scroll mt-4 min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain pr-1 pb-1"
   >
     {groups.map((group) => (
       <div key={group.label}>

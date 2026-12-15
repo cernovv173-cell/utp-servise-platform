@@ -562,6 +562,11 @@ html[data-season] .seasonal-color-wash {
   min-height: 100dvh;
 }
 
+.app-sidebar-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+}
+
 @keyframes raccoon-bounce {
   0%,
   100% {

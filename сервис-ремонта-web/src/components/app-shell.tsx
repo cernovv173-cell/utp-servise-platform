@@ -68,9 +68,12 @@ export const AppShell = ({ active, children }: { active: string; children: React
   const helpNavigationLinks = getHelpNavigationLinksForUser(user);
   return (
     <div className="app-shell min-h-dvh bg-slate-50/45 text-slate-900 dark:bg-transparent dark:text-[#edf2ff] print:bg-white print:text-black">
-      <aside className="fixed inset-y-0 left-0 z-20 hidden w-60 flex-col border-r border-slate-200 bg-white px-4 py-6 shadow-sm lg:flex dark:border-[#26365f] dark:bg-[#080e20]/95 dark:shadow-[8px_0_38px_rgba(0,0,0,0.22)] print:hidden">
-        <Link to="/" className="flex items-center gap-3 px-2 text-xl font-extrabold tracking-tight">
-          <BrandLogo className="size-11 rounded-xl border border-slate-200 shadow-[0_0_24px_rgba(83,121,255,0.22)] dark:border-[#304373]" />
+      <aside className="fixed inset-y-0 left-0 z-20 hidden w-60 flex-col border-r border-slate-200 bg-white px-4 py-5 shadow-sm lg:flex dark:border-[#26365f] dark:bg-[#080e20]/95 dark:shadow-[8px_0_38px_rgba(0,0,0,0.22)] print:hidden">
+        <Link
+          to="/"
+          className="flex shrink-0 items-center gap-2.5 px-3 text-lg font-extrabold tracking-tight whitespace-nowrap"
+        >
+          <BrandLogo className="size-10 rounded-xl border border-slate-200 shadow-[0_0_24px_rgba(83,121,255,0.22)] dark:border-[#304373]" />
           ЕНОТ СЕРВИС
         </Link>
         <DesktopSectionNavigation
@@ -78,19 +81,22 @@ export const AppShell = ({ active, children }: { active: string; children: React
           groups={navigationGroups}
           helpLinks={helpNavigationLinks}
         />
-        <DnsConfiguratorLink />
-        <div className="mt-auto border-t border-slate-100 pt-4 dark:border-[#26365f]">
-          <p className="truncate px-3 text-sm font-semibold">{user.displayName}</p>
-          <p className="truncate px-3 pt-1 text-xs text-slate-500">
-            {user.email ?? "вход через МАКС"}
-          </p>
-          <button
-            onClick={logout}
-            className="mt-4 flex min-h-10 w-full items-center gap-3 rounded-xl px-3 text-sm text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
-          >
-            <LogOut size={17} />
-            Выйти
-          </button>
+        <div className="mt-2 shrink-0 space-y-1 border-t border-slate-100 pt-2 dark:border-[#26365f]">
+          <DnsConfiguratorLink />
+          <div className="flex items-center gap-2 rounded-xl px-3 py-1">
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm leading-5 font-semibold">{user.displayName}</p>
+              <p className="truncate text-xs text-slate-500">{user.email ?? "вход через МАКС"}</p>
+            </div>
+            <button
+              onClick={logout}
+              aria-label="Выйти"
+              title="Выйти"
+              className="grid size-9 shrink-0 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            >
+              <LogOut size={17} aria-hidden="true" />
+            </button>
+          </div>
         </div>
       </aside>
       <div className="lg:pl-60">
