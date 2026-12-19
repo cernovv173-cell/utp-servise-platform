@@ -100,15 +100,20 @@ export const AppShell = ({ active, children }: { active: string; children: React
         </div>
       </aside>
       <div className="lg:pl-60">
-        <header className="sticky top-0 z-10 flex min-h-16 items-center justify-between border-b border-slate-200/80 bg-white/90 px-4 shadow-sm backdrop-blur md:px-8 dark:border-[#26365f]/80 dark:bg-[#080e20]/85 dark:shadow-[0_8px_32px_rgba(0,0,0,0.14)] print:hidden">
-          <Link to="/" className="flex items-center gap-2 text-lg font-extrabold lg:hidden">
-            <BrandLogo className="size-10 rounded-lg border border-slate-200 shadow-[0_0_18px_rgba(83,121,255,0.22)] dark:border-[#304373]" />
-            ЕНОТ СЕРВИС
+        <header className="sticky top-0 z-10 flex min-h-14 items-center justify-between border-b border-slate-200/80 bg-white/90 px-3 shadow-sm backdrop-blur sm:min-h-16 sm:px-4 md:px-8 dark:border-[#26365f]/80 dark:bg-[#080e20]/85 dark:shadow-[0_8px_32px_rgba(0,0,0,0.14)] print:hidden">
+          <Link
+            to="/"
+            aria-label="ЕНОТ СЕРВИС — главная"
+            className="flex min-w-0 shrink-0 items-center gap-1.5 text-base font-extrabold sm:gap-2 sm:text-lg lg:hidden"
+          >
+            <BrandLogo className="size-9 rounded-lg border border-slate-200 shadow-[0_0_18px_rgba(83,121,255,0.22)] sm:size-10 dark:border-[#304373]" />
+            <span className="hidden min-[360px]:inline sm:hidden">ЕНОТ</span>
+            <span className="hidden sm:inline lg:hidden">ЕНОТ СЕРВИС</span>
           </Link>
           <div className="hidden text-xs font-semibold tracking-[0.18em] text-slate-500 uppercase lg:block dark:text-[#91a5d6]">
             Сервис ремонта техники
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1.5 sm:gap-3">
             <span className="hidden text-sm text-slate-600 sm:block dark:text-slate-300">
               {user.displayName}
             </span>
@@ -118,13 +123,11 @@ export const AppShell = ({ active, children }: { active: string; children: React
             {hasPermission(user, "communications") && <SupportChatNotifications />}
           </div>
         </header>
-        <div className="print:hidden">
-          <MobileSectionNavigation
-            active={active}
-            groups={navigationGroups}
-            helpLinks={helpNavigationLinks}
-          />
-        </div>
+        <MobileSectionNavigation
+          active={active}
+          groups={navigationGroups}
+          helpLinks={helpNavigationLinks}
+        />
         <main className="mx-auto max-w-7xl px-4 py-6 md:px-8 md:py-9">
           <div className="mb-5 flex justify-end print:hidden">
             <AppInstallButton />

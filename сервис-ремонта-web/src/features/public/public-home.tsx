@@ -85,7 +85,7 @@ export const PublicHome = () => {
       <HolidayClosureBanner phoneNumber={company?.phone} />
       <PageTurn>
         <section className="relative overflow-hidden border-b border-slate-200/70 dark:border-[#26365f]/70">
-          <div className="mx-auto grid max-w-7xl gap-10 px-4 py-14 md:px-8 md:py-20 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
+          <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:py-14 md:px-8 md:py-20 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-10">
             <Reveal className="min-w-0">
               <div>
                 <p className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-bold tracking-[0.16em] text-blue-700 uppercase dark:border-cyan-400/30 dark:bg-cyan-400/10 dark:text-cyan-200">
@@ -106,7 +106,7 @@ export const PublicHome = () => {
                     <PublicAuthTrigger
                       intent="register"
                       nextPath="/orders"
-                      className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-blue-600 px-5 font-semibold text-white shadow-sm hover:bg-blue-700"
+                      className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 font-semibold text-white shadow-sm transition hover:bg-blue-700 sm:w-auto"
                     >
                       Оформить заявку <ArrowRight size={18} aria-hidden="true" />
                     </PublicAuthTrigger>
@@ -114,7 +114,7 @@ export const PublicHome = () => {
                   {servicesVisible && (
                     <a
                       href="#services"
-                      className="inline-flex min-h-12 items-center rounded-xl border border-slate-200 bg-white/80 px-5 font-semibold text-slate-700 hover:bg-slate-100 dark:border-[#304373] dark:bg-[#0c142b]/70 dark:text-slate-200 dark:hover:bg-[#152449]"
+                      className="inline-flex min-h-12 w-full items-center justify-center rounded-xl border border-slate-200 bg-white/80 px-5 font-semibold text-slate-700 transition hover:bg-slate-100 sm:w-auto dark:border-[#304373] dark:bg-[#0c142b]/70 dark:text-slate-200 dark:hover:bg-[#152449]"
                     >
                       Услуги сервиса
                     </a>
@@ -123,7 +123,7 @@ export const PublicHome = () => {
                     <a
                       href={`tel:${company.phone.replace(/[^\d+]/gu, "")}`}
                       aria-label={`Позвонить в сервис: ${company.phone}`}
-                      className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-emerald-200 bg-white/80 px-5 font-semibold text-emerald-800 hover:bg-emerald-50 dark:border-emerald-300/30 dark:bg-emerald-400/10 dark:text-emerald-100 dark:hover:bg-emerald-300/20"
+                      className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-white/80 px-5 font-semibold text-emerald-800 transition hover:bg-emerald-50 sm:w-auto dark:border-emerald-300/30 dark:bg-emerald-400/10 dark:text-emerald-100 dark:hover:bg-emerald-300/20"
                     >
                       <Phone size={17} aria-hidden="true" />
                       Позвонить
@@ -137,7 +137,10 @@ export const PublicHome = () => {
             </Reveal>
             <Reveal className="min-w-0" delay={0.12}>
               {activeSeason !== "NONE" ? (
-                <SeasonalHomeBanner season={activeSeason} className="h-full min-h-[380px]" />
+                <SeasonalHomeBanner
+                  season={activeSeason}
+                  className="h-full min-h-[250px] sm:min-h-[300px] lg:min-h-[380px]"
+                />
               ) : (
                 <div className="relative overflow-hidden rounded-[2rem] border border-blue-100 bg-gradient-to-br from-blue-700 via-blue-600 to-cyan-500 p-7 text-white shadow-[0_24px_70px_rgba(37,99,235,0.18)] sm:p-9">
                   <div className="absolute -top-16 -right-16 size-56 rounded-full border border-white/20" />

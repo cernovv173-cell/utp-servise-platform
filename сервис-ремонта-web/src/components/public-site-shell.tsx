@@ -1,5 +1,16 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, LogIn, ShoppingBag, X } from "lucide-react";
+import {
+  ArrowRight,
+  BookOpen,
+  Info,
+  LogIn,
+  Menu,
+  Newspaper,
+  ShoppingBag,
+  Star,
+  Wrench,
+  X,
+} from "lucide-react";
 import { type ReactNode, createContext, useContext, useEffect, useState } from "react";
 
 import { AppInstallButton } from "@/components/app-install-button";
@@ -18,6 +29,9 @@ import { CookieConsentNotice } from "@/features/legal/cookie-consent-notice";
 type OpenPublicAuthDialog = (intent: PublicAuthIntent, nextPath?: string) => void;
 
 const PublicAuthDialogContext = createContext<OpenPublicAuthDialog | null>(null);
+
+const mobileNavigationLinkClass =
+  "inline-flex min-h-11 items-center gap-2.5 rounded-xl border border-slate-200/80 bg-white/75 px-3 text-sm font-semibold text-slate-700 transition hover:border-blue-200 hover:bg-blue-50 dark:border-[#304373] dark:bg-[#0c142b]/85 dark:text-slate-200 dark:hover:border-cyan-400/30 dark:hover:bg-[#122244]";
 
 export const PublicAuthTrigger = ({
   children,
@@ -55,6 +69,7 @@ export const PublicSiteShell = ({ children }: { children: ReactNode }) => {
   const [authRequest, setAuthRequest] = useState<PublicAuthRequest | null>(() =>
     typeof window === "undefined" ? null : getPublicAuthRequestFromSearch(window.location.search),
   );
+  const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
 
   useEffect(() => {
     if (!authRequest) return;
@@ -78,13 +93,15 @@ export const PublicSiteShell = ({ children }: { children: ReactNode }) => {
     <PublicAuthDialogContext.Provider value={openAuthDialog}>
       <div className="public-site min-h-dvh bg-slate-50/55 text-slate-900 dark:bg-transparent dark:text-[#edf2ff] print:bg-white print:text-black">
         <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/90 shadow-sm backdrop-blur dark:border-[#26365f]/80 dark:bg-[#080e20]/85 print:hidden">
-          <div className="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-4 px-4 md:px-8">
+          <div className="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:gap-4 sm:px-4 md:px-8">
             <Link
               to="/"
-              className="flex shrink-0 items-center gap-3 text-xl font-extrabold tracking-tight sm:text-2xl"
+              aria-label="ЕНОТ СЕРВИС — главная"
+              className="flex shrink-0 items-center gap-2 text-lg font-extrabold tracking-tight sm:gap-3 sm:text-2xl"
             >
-              <BrandLogo className="size-12 rounded-xl border border-slate-200 shadow-[0_0_22px_rgba(37,99,235,0.18)] dark:border-[#304373]" />
-              ЕНОТ СЕРВИС
+              <BrandLogo className="size-10 rounded-xl border border-slate-200 shadow-[0_0_22px_rgba(37,99,235,0.18)] sm:size-12 dark:border-[#304373]" />
+              <span className="hidden min-[360px]:inline sm:hidden">ЕНОТ</span>
+              <span className="hidden sm:inline">ЕНОТ СЕРВИС</span>
             </Link>
             <nav className="hidden items-center gap-1 xl:flex" aria-label="Основная навигация">
               <Link
@@ -124,7 +141,14 @@ export const PublicSiteShell = ({ children }: { children: ReactNode }) => {
                 О компании
               </Link>
             </nav>
-            <div className="flex items-center gap-2">
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+              <PublicAuthTrigger
+                intent="login"
+                className="grid size-10 place-items-center rounded-xl border border-slate-200 text-slate-700 transition hover:bg-slate-100 sm:hidden dark:border-[#304373] dark:text-[#d5def6] dark:hover:bg-[#152449]"
+              >
+                <LogIn size={17} aria-hidden="true" />
+                <span className="sr-only">Войти</span>
+              </PublicAuthTrigger>
               <PublicAuthTrigger
                 intent="login"
                 className="hidden min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-sm font-semibold text-slate-700 hover:bg-slate-100 sm:inline-flex dark:border-[#304373] dark:text-[#d5def6] dark:hover:bg-[#152449]"
@@ -135,64 +159,99 @@ export const PublicSiteShell = ({ children }: { children: ReactNode }) => {
               <PublicAuthTrigger
                 intent="register"
                 nextPath="/orders"
-                className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-blue-600 px-3 text-sm font-semibold text-white shadow-sm hover:bg-blue-700"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-blue-600 px-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 sm:gap-2 sm:px-3"
               >
                 Заявка <ArrowRight size={16} aria-hidden="true" />
               </PublicAuthTrigger>
+              <button
+                type="button"
+                aria-controls="public-mobile-navigation"
+                aria-expanded={mobileNavigationOpen}
+                aria-label={mobileNavigationOpen ? "Закрыть меню" : "Открыть меню"}
+                onClick={() => setMobileNavigationOpen((open) => !open)}
+                className="inline-flex size-10 items-center justify-center rounded-xl border border-slate-200 text-slate-700 transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 xl:hidden dark:border-[#304373] dark:text-[#d5def6] dark:hover:bg-[#152449]"
+              >
+                {mobileNavigationOpen ? (
+                  <X size={18} aria-hidden="true" />
+                ) : (
+                  <Menu size={18} aria-hidden="true" />
+                )}
+              </button>
             </div>
           </div>
           <nav
-            className="flex gap-1 overflow-x-auto border-t border-slate-200/80 px-4 py-2 xl:hidden dark:border-[#26365f]/80"
-            aria-label="Навигация"
+            id="public-mobile-navigation"
+            aria-label="Мобильная навигация"
+            className={`${mobileNavigationOpen ? "grid" : "hidden"} grid-cols-2 gap-2 border-t border-slate-200/80 bg-white/95 px-3 py-3 sm:px-4 xl:hidden dark:border-[#26365f]/80 dark:bg-[#080e20]/95`}
           >
             <Link
               to="/uslugi"
-              className="inline-flex min-h-10 shrink-0 items-center rounded-lg px-3 py-2 text-xs font-medium text-slate-600 dark:text-[#a8b5d4]"
+              onClick={() => setMobileNavigationOpen(false)}
+              className={mobileNavigationLinkClass}
             >
+              <Wrench size={16} className="text-blue-600 dark:text-cyan-300" aria-hidden="true" />
               Услуги
+            </Link>
+            <Link
+              to="/shop"
+              onClick={() => setMobileNavigationOpen(false)}
+              className={mobileNavigationLinkClass}
+            >
+              <ShoppingBag
+                size={16}
+                className="text-blue-600 dark:text-cyan-300"
+                aria-hidden="true"
+              />
+              Магазин
             </Link>
             <a
               href="/#reviews"
-              className="inline-flex min-h-10 shrink-0 items-center rounded-lg px-3 py-2 text-xs font-medium text-slate-600 dark:text-[#a8b5d4]"
+              onClick={() => setMobileNavigationOpen(false)}
+              className={mobileNavigationLinkClass}
             >
+              <Star size={16} className="text-blue-600 dark:text-cyan-300" aria-hidden="true" />
               Отзывы
             </a>
             <Link
               to="/work-stories"
-              className="inline-flex min-h-10 shrink-0 items-center rounded-lg px-3 py-2 text-xs font-medium text-slate-600 dark:text-[#a8b5d4]"
+              onClick={() => setMobileNavigationOpen(false)}
+              className={mobileNavigationLinkClass}
             >
+              <Newspaper
+                size={16}
+                className="text-blue-600 dark:text-cyan-300"
+                aria-hidden="true"
+              />
               Примеры работ
             </Link>
             <Link
               to="/guides"
-              className="inline-flex min-h-10 shrink-0 items-center rounded-lg px-3 py-2 text-xs font-medium text-slate-600 dark:text-[#a8b5d4]"
+              onClick={() => setMobileNavigationOpen(false)}
+              className={mobileNavigationLinkClass}
             >
+              <BookOpen size={16} className="text-blue-600 dark:text-cyan-300" aria-hidden="true" />
               Памятки
             </Link>
             <Link
               to="/about"
-              className="inline-flex min-h-10 shrink-0 items-center rounded-lg px-3 py-2 text-xs font-medium text-slate-600 dark:text-[#a8b5d4]"
+              onClick={() => setMobileNavigationOpen(false)}
+              className={mobileNavigationLinkClass}
             >
-              О компании
-            </Link>
-            <Link
-              to="/shop"
-              className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium text-slate-600 dark:text-[#a8b5d4]"
-            >
-              <ShoppingBag size={14} aria-hidden="true" /> Магазин
+              <Info size={16} className="text-blue-600 dark:text-cyan-300" aria-hidden="true" />
+              <span>О компании</span>
             </Link>
             <Link
               to="/vk-news"
-              className="inline-flex min-h-10 shrink-0 items-center rounded-lg px-3 py-2 text-xs font-medium text-slate-600 dark:text-[#a8b5d4]"
+              onClick={() => setMobileNavigationOpen(false)}
+              className={mobileNavigationLinkClass}
             >
+              <Newspaper
+                size={16}
+                className="text-blue-600 dark:text-cyan-300"
+                aria-hidden="true"
+              />
               Новости VK
             </Link>
-            <PublicAuthTrigger
-              intent="login"
-              className="inline-flex min-h-10 shrink-0 items-center rounded-lg px-3 py-2 text-xs font-medium text-slate-600 dark:text-[#a8b5d4]"
-            >
-              Войти
-            </PublicAuthTrigger>
           </nav>
         </header>
         <main>{children}</main>

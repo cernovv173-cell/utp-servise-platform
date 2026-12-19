@@ -86,7 +86,7 @@ export const SeasonalHomeBanner = ({
       />
       <div className={`absolute inset-0 bg-gradient-to-r ${details.overlayClass}`} />
       <div className="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-black/10" />
-      <div className="relative z-10 flex max-w-[74%] flex-col justify-center">
+      <div className="relative z-10 flex max-w-[88%] flex-col justify-center sm:max-w-[74%]">
         <div className="mb-3 flex items-center gap-2">
           {isWinter && (
             <img

@@ -1,5 +1,12 @@
 import { Link } from "@tanstack/react-router";
-import { ChevronDown, Cpu, ExternalLink, LifeBuoy, type LucideIcon } from "lucide-react";
+import {
+  ChevronDown,
+  Cpu,
+  ExternalLink,
+  LifeBuoy,
+  type LucideIcon,
+  MoreHorizontal,
+} from "lucide-react";
 import { useState } from "react";
 
 import {
@@ -13,6 +20,7 @@ import {
 type SectionNavigationItem = {
   to: NavigationRoute | HelpRoute;
   label: string;
+  compactLabel?: string;
   icon: LucideIcon;
 };
 
@@ -127,6 +135,32 @@ export const DesktopSectionNavigation = ({
   </nav>
 );
 
+const MobileNavigationLink = ({
+  active,
+  item,
+  onSelect,
+}: {
+  active: string;
+  item: SectionNavigationItem;
+  onSelect: () => void;
+}) => {
+  const isActive = isNavigationItemActive(active, item.to);
+  const Icon = item.icon;
+
+  return (
+    <Link
+      to={item.to}
+      onClick={onSelect}
+      aria-current={isActive ? "page" : undefined}
+      title={item.label}
+      className={`flex min-h-11 items-center gap-2.5 rounded-xl border px-3 text-sm font-medium transition ${isActive ? "border-blue-100 bg-blue-50 text-blue-700 dark:border-[#405cc0]/50 dark:bg-[#17264b] dark:text-[#92eaff]" : "border-transparent text-slate-600 hover:bg-slate-100 dark:text-[#a8b5d4] dark:hover:border-[#26365f] dark:hover:bg-[#101a34]"}`}
+    >
+      <Icon size={17} aria-hidden="true" />
+      <span className="min-w-0 truncate">{item.compactLabel ?? item.label}</span>
+    </Link>
+  );
+};
+
 export const MobileSectionNavigation = ({
   active,
   groups,
@@ -136,54 +170,97 @@ export const MobileSectionNavigation = ({
   groups: NavigationGroup[];
   helpLinks?: HelpNavigationLink[];
 }) => {
+  const [sectionsOpen, setSectionsOpen] = useState(false);
   const links = groups.flatMap((group) => group.links);
+  const primaryLinks = links.slice(0, 4);
+  const additionalLinks = links.slice(primaryLinks.length);
+  const hasAdditionalLinks = additionalLinks.length > 0 || helpLinks.length > 0;
+  const additionalSectionIsActive = [...additionalLinks, ...helpLinks].some((link) =>
+    isNavigationItemActive(active, link.to),
+  );
+  const closeSections = () => setSectionsOpen(false);
 
   return (
-    <div className="lg:hidden">
+    <div className="sticky top-14 z-10 bg-white/95 shadow-sm backdrop-blur sm:top-16 lg:hidden dark:bg-[#080e20]/95 print:hidden">
       <nav
         aria-label="Основные разделы"
-        className="grid items-stretch gap-1 border-b border-slate-200 bg-white px-2 py-1.5 dark:border-[#26365f] dark:bg-[#080e20]"
-        style={{ gridTemplateColumns: `repeat(${links.length}, minmax(0, 1fr))` }}
+        className="mx-auto flex max-w-4xl items-stretch justify-center gap-1 border-b border-slate-200 px-2 py-1.5 dark:border-[#26365f]"
       >
-        {links.map(({ to, compactLabel, icon: Icon }) => {
+        {primaryLinks.map(({ to, compactLabel, icon: Icon }) => {
           const isActive = isNavigationItemActive(active, to);
           return (
             <Link
               key={to}
               to={to}
               aria-current={isActive ? "page" : undefined}
-              className={`flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg px-1 text-center text-[11px] leading-tight font-medium transition ${isActive ? "bg-blue-50 text-blue-700 dark:bg-[#17264b] dark:text-[#92eaff]" : "text-slate-600 hover:bg-slate-100 dark:text-[#a8b5d4] dark:hover:bg-[#101a34]"}`}
+              className={`flex min-h-12 max-w-24 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-center text-[11px] leading-tight font-medium transition ${isActive ? "bg-blue-50 text-blue-700 dark:bg-[#17264b] dark:text-[#92eaff]" : "text-slate-600 hover:bg-slate-100 dark:text-[#a8b5d4] dark:hover:bg-[#101a34]"}`}
             >
               <Icon size={17} aria-hidden="true" />
               <span className="w-full truncate">{compactLabel}</span>
             </Link>
           );
         })}
+        {hasAdditionalLinks && (
+          <button
+            type="button"
+            aria-expanded={sectionsOpen}
+            aria-controls="mobile-extra-navigation"
+            onClick={() => setSectionsOpen((open) => !open)}
+            className={`flex min-h-12 max-w-24 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-center text-[11px] leading-tight font-medium transition ${sectionsOpen || additionalSectionIsActive ? "bg-blue-50 text-blue-700 dark:bg-[#17264b] dark:text-[#92eaff]" : "text-slate-600 hover:bg-slate-100 dark:text-[#a8b5d4] dark:hover:bg-[#101a34]"}`}
+          >
+            <MoreHorizontal size={18} aria-hidden="true" />
+            <span className="w-full truncate">Разделы</span>
+          </button>
+        )}
       </nav>
-      {helpLinks.length > 0 && (
-        <nav
-          aria-label="Помощь"
-          className="flex items-center gap-1.5 overflow-x-auto border-b border-slate-200 bg-white px-3 py-1.5 dark:border-[#26365f] dark:bg-[#080e20]"
+      {hasAdditionalLinks && (
+        <div
+          id="mobile-extra-navigation"
+          className={`${sectionsOpen ? "block" : "hidden"} border-b border-slate-200 bg-white/95 dark:border-[#26365f] dark:bg-[#080e20]/95`}
         >
-          <span className="flex shrink-0 items-center gap-1.5 pr-1 text-[11px] font-semibold tracking-[0.12em] text-slate-400 uppercase dark:text-slate-500">
-            <LifeBuoy size={14} aria-hidden="true" />
-            Помощь
-          </span>
-          {helpLinks.map(({ to, compactLabel, icon: Icon }) => {
-            const isActive = isNavigationItemActive(active, to);
-            return (
-              <Link
-                key={to}
-                to={to}
-                aria-current={isActive ? "page" : undefined}
-                className={`flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium transition ${isActive ? "bg-blue-50 text-blue-700 dark:bg-[#17264b] dark:text-[#92eaff]" : "text-slate-600 hover:bg-slate-100 dark:text-[#a8b5d4] dark:hover:bg-[#101a34]"}`}
-              >
-                <Icon size={15} aria-hidden="true" />
-                <span>{compactLabel}</span>
-              </Link>
-            );
-          })}
-        </nav>
+          <div className="mx-auto max-w-4xl space-y-3 px-3 py-3">
+            {additionalLinks.length > 0 && (
+              <section aria-labelledby="mobile-additional-sections-heading">
+                <h2
+                  id="mobile-additional-sections-heading"
+                  className="mb-1.5 text-[11px] font-semibold tracking-[0.12em] text-slate-400 uppercase dark:text-slate-500"
+                >
+                  Другие разделы
+                </h2>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {additionalLinks.map((link) => (
+                    <MobileNavigationLink
+                      key={link.to}
+                      active={active}
+                      item={link}
+                      onSelect={closeSections}
+                    />
+                  ))}
+                </div>
+              </section>
+            )}
+            {helpLinks.length > 0 && (
+              <section aria-labelledby="mobile-help-heading">
+                <h2
+                  id="mobile-help-heading"
+                  className="mb-1.5 text-[11px] font-semibold tracking-[0.12em] text-slate-400 uppercase dark:text-slate-500"
+                >
+                  Помощь
+                </h2>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {helpLinks.map((link) => (
+                    <MobileNavigationLink
+                      key={link.to}
+                      active={active}
+                      item={link}
+                      onSelect={closeSections}
+                    />
+                  ))}
+                </div>
+              </section>
+            )}
+          </div>
+        </div>
       )}
     </div>
   );

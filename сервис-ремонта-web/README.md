@@ -257,11 +257,13 @@ the device type, fault description and customer address; active service-catalog 
 to an open order with a quantity. The card lists existing service and item lines, while the API
 checks the active catalog entry, order status and inventory balance before saving changes.
 
-Navigation is filtered by saved employee permissions. On small screens, four frequently used
-destinations stay visible, while the remaining permitted pages are grouped under “Разделы”; the
-desktop sidebar keeps the same groups in its own scrollable area. Scheduling, the warehouse,
-customer records, repair editing and store-order confirmation are available only to accounts with
-the corresponding permission; some operations remain administrator-only.
+Navigation is filtered by saved employee permissions. On phones, the signed-in app keeps up to four
+frequently used destinations in a compact sticky row; other permitted pages and available help links
+open from “Разделы”. The public site uses a compact expandable mobile menu while keeping sign-in and
+request actions in the header. The desktop sidebar keeps the same permission-aware groups in its own
+scrollable area. Scheduling, the warehouse, customer records, repair editing and store-order
+confirmation are available only to accounts with the corresponding permission; some operations
+remain administrator-only.
 
 While an administrator is signed in to the Web app, it checks for new repair and craft-product orders
 every 30 seconds. New orders appear as in-app alerts with a shortcut to the relevant order list. The
