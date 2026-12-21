@@ -43,7 +43,7 @@ export const HomeWorkStoriesShowcase = () => {
         {stories.slice(0, 3).map((story) => (
           <article
             key={story.id}
-            className="overflow-hidden rounded-2xl border border-slate-200 bg-white/85 shadow-sm dark:border-[#405b9c]/40 dark:bg-[#0c142b]/85"
+            className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-[#405b9c]/40 dark:bg-[#0c142b]/85"
           >
             {story.hasImage && (
               <img
@@ -54,7 +54,7 @@ export const HomeWorkStoriesShowcase = () => {
               />
             )}
             <div className="p-5">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700 dark:bg-blue-950/70 dark:text-cyan-200">
+              <span className="inline-flex items-center gap-1.5 rounded-md bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 dark:bg-blue-950/70 dark:text-cyan-200">
                 <Wrench size={13} aria-hidden="true" /> Пример работы от сервиса
               </span>
               <h3 className="mt-3 text-lg font-semibold">{story.title}</h3>

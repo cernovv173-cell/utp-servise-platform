@@ -9,7 +9,13 @@ import { getCatalogVisibility, getCustomerServicePrices, getPublicServicePrices 
 
 const formatRub = (value: number) => `${value.toLocaleString("ru-RU")} ₽`;
 
-export const ServicePriceTicker = ({ token }: { token?: string | null }) => {
+export const ServicePriceTicker = ({
+  token,
+  natural = false,
+}: {
+  token?: string | null;
+  natural?: boolean;
+}) => {
   const pricesQuery = useQuery({
     queryKey: token ? ["customer-service-prices", token] : ["public-service-prices"],
     queryFn: ({ signal }) =>
@@ -28,6 +34,38 @@ export const ServicePriceTicker = ({ token }: { token?: string | null }) => {
   const loopedPrices = Array.from({ length: copies }, () => prices).flat();
   const animationDuration = Math.max(48, prices.length * 6);
   const isPaused = paused === true;
+
+  if (natural) {
+    return (
+      <section
+        id="prices"
+        aria-labelledby="home-service-prices-title"
+        className="border-b border-slate-200 bg-slate-50"
+      >
+        <div className="mx-auto max-w-7xl px-4 py-5 md:px-8">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="home-service-prices-title" className="font-semibold text-slate-900">
+              Цены на работы
+            </h2>
+            <p className="text-sm text-slate-500">Действующий прайс · итог после диагностики</p>
+          </div>
+          <ul className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {prices.map((price) => (
+              <li
+                key={price.id}
+                className="flex min-h-12 items-center justify-between gap-3 border-b border-slate-200 py-2 text-sm"
+              >
+                <span className="text-slate-600">{price.name}</span>
+                <span className="shrink-0 font-semibold text-slate-900 tabular-nums">
+                  {formatRub(price.unitPriceRub)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section

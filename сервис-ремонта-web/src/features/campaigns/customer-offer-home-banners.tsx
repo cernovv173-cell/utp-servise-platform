@@ -31,7 +31,13 @@ const formatResultDate = (value: string) =>
     month: "long",
   }).format(new Date(value));
 
-export const CustomerOfferHomeBanners = ({ isCustomer = false }: { isCustomer?: boolean }) => {
+export const CustomerOfferHomeBanners = ({
+  isCustomer = false,
+  natural = false,
+}: {
+  isCustomer?: boolean;
+  natural?: boolean;
+}) => {
   const now = useCurrentTime();
   const fireSettingsQuery = useFlowingFireSettings();
   const giveawayFire = fireSettingsQuery.data?.giveaway ?? DEFAULT_FLOWING_FIRE_SETTINGS.giveaway;
@@ -95,20 +101,28 @@ export const CustomerOfferHomeBanners = ({ isCustomer = false }: { isCustomer?: 
             return (
               <FlowingFireFrame
                 key={offer.id}
-                enabled={isGiveaway && giveawayFire.enabled}
+                enabled={!natural && isGiveaway && giveawayFire.enabled}
                 palette={giveawayFire.palette}
-                borderRadius="calc(1.5rem + 3px)"
+                borderRadius={natural ? "calc(0.75rem + 1px)" : "calc(1.5rem + 3px)"}
                 className={offers.length === 1 ? "lg:col-span-2" : ""}
               >
                 <article
-                  className={`relative flex min-h-64 flex-col justify-between overflow-hidden rounded-3xl bg-gradient-to-br p-6 text-white shadow-lg sm:p-8 ${isGiveaway ? "from-violet-800 via-indigo-700 to-purple-600" : "from-blue-800 via-sky-700 to-cyan-600"}`}
+                  className={
+                    natural
+                      ? "relative flex min-h-64 flex-col justify-between overflow-hidden rounded-xl border border-slate-200 bg-white p-5 text-slate-900 sm:p-6"
+                      : `relative flex min-h-64 flex-col justify-between overflow-hidden rounded-3xl bg-gradient-to-br p-6 text-white shadow-lg sm:p-8 ${isGiveaway ? "from-violet-800 via-indigo-700 to-purple-600" : "from-blue-800 via-sky-700 to-cyan-600"}`
+                  }
                 >
                   <div className="flex items-start gap-4">
-                    <span className="grid size-14 shrink-0 place-items-center rounded-2xl border border-white/25 bg-white/15 backdrop-blur">
+                    <span
+                      className={`grid size-14 shrink-0 place-items-center border ${natural ? "rounded-lg border-slate-200 bg-slate-50 text-slate-700" : "rounded-2xl border-white/25 bg-white/15 backdrop-blur"}`}
+                    >
                       <Icon size={28} aria-hidden="true" />
                     </span>
                     <div className="min-w-0">
-                      <p className="text-xs font-bold tracking-[0.16em] text-white/80 uppercase">
+                      <p
+                        className={`text-xs font-bold tracking-[0.16em] uppercase ${natural ? "text-slate-500" : "text-white/80"}`}
+                      >
                         {isGiveaway ? "Розыгрыш" : "Акция"}
                       </p>
                       <h3 className="mt-1 text-xl leading-tight font-bold sm:text-2xl">
@@ -117,7 +131,9 @@ export const CustomerOfferHomeBanners = ({ isCustomer = false }: { isCustomer?: 
                     </div>
                   </div>
 
-                  <p className="mt-4 line-clamp-4 max-w-3xl text-sm leading-6 text-white/90 sm:text-base">
+                  <p
+                    className={`mt-4 line-clamp-4 max-w-3xl text-sm leading-6 sm:text-base ${natural ? "text-slate-600" : "text-white/90"}`}
+                  >
                     {offer.content}
                   </p>
 
@@ -126,7 +142,7 @@ export const CustomerOfferHomeBanners = ({ isCustomer = false }: { isCustomer?: 
                       {rewards.map(({ place, prize, points, imageObjectId }) => (
                         <li
                           key={place}
-                          className="flex items-center gap-3 rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-sm"
+                          className={`flex items-center gap-3 border px-3 py-2 text-sm ${natural ? "rounded-lg border-slate-200 bg-slate-50" : "rounded-xl border-white/20 bg-white/10"}`}
                         >
                           {imageObjectId && (
                             <img
@@ -137,7 +153,9 @@ export const CustomerOfferHomeBanners = ({ isCustomer = false }: { isCustomer?: 
                             />
                           )}
                           <span className="min-w-0">
-                            <span className="block text-xs font-semibold text-white/70">
+                            <span
+                              className={`block text-xs font-semibold ${natural ? "text-slate-500" : "text-white/70"}`}
+                            >
                               {place}-е место
                             </span>
                             <span className="mt-0.5 block font-medium">
@@ -151,21 +169,23 @@ export const CustomerOfferHomeBanners = ({ isCustomer = false }: { isCustomer?: 
                     </ul>
                   )}
 
-                  <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-white/20 pt-4">
-                    <p className="text-sm text-white/80">
+                  <div
+                    className={`mt-6 flex flex-wrap items-center justify-between gap-4 border-t pt-4 ${natural ? "border-slate-200" : "border-white/20"}`}
+                  >
+                    <p className={`text-sm ${natural ? "text-slate-500" : "text-white/80"}`}>
                       Действует до {formatEndDate(offer.endsAt)}
                     </p>
                     {isCustomer ? (
                       <Link
                         to="/offers"
-                        className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 font-semibold text-slate-900 transition hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                        className={`inline-flex min-h-11 items-center gap-2 px-4 font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 ${natural ? "rounded-md bg-blue-700 text-white hover:bg-blue-800 focus-visible:outline-blue-700" : "rounded-xl bg-white text-slate-900 hover:bg-white/90 focus-visible:outline-white"}`}
                       >
                         Условия и участие <ArrowRight size={17} aria-hidden="true" />
                       </Link>
                     ) : (
                       <PublicAuthTrigger
                         intent="login"
-                        className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 font-semibold text-slate-900 transition hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                        className={`inline-flex min-h-11 items-center gap-2 px-4 font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 ${natural ? "rounded-md bg-blue-700 text-white hover:bg-blue-800 focus-visible:outline-blue-700" : "rounded-xl bg-white text-slate-900 hover:bg-white/90 focus-visible:outline-white"}`}
                       >
                         Войти и участвовать <ArrowRight size={17} aria-hidden="true" />
                       </PublicAuthTrigger>
@@ -186,7 +206,9 @@ export const CustomerOfferHomeBanners = ({ isCustomer = false }: { isCustomer?: 
               Победители
             </h3>
           )}
-          <div className="mt-3 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
+          <div
+            className={`mt-3 overflow-hidden border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900 ${natural ? "rounded-xl" : "rounded-3xl shadow-sm"}`}
+          >
             {completedOffers.map((offer) => (
               <article
                 key={offer.id}

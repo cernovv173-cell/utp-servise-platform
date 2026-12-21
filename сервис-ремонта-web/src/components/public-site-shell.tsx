@@ -11,7 +11,14 @@ import {
   Wrench,
   X,
 } from "lucide-react";
-import { type ReactNode, createContext, useContext, useEffect, useState } from "react";
+import {
+  type ReactNode,
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useState,
+} from "react";
 
 import { AppInstallButton } from "@/components/app-install-button";
 import { BrandLogo } from "@/components/brand-logo";
@@ -65,11 +72,34 @@ export const PublicAuthTrigger = ({
   );
 };
 
-export const PublicSiteShell = ({ children }: { children: ReactNode }) => {
+export const PublicSiteShell = ({
+  children,
+  appearance = "default",
+}: {
+  children: ReactNode;
+  appearance?: "default" | "natural";
+}) => {
+  const natural = appearance === "natural";
   const [authRequest, setAuthRequest] = useState<PublicAuthRequest | null>(() =>
     typeof window === "undefined" ? null : getPublicAuthRequestFromSearch(window.location.search),
   );
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
+
+  useLayoutEffect(() => {
+    if (!natural) return;
+
+    const root = document.documentElement;
+    const previousTheme = root.getAttribute("data-theme");
+    const previousColorScheme = root.style.colorScheme;
+    root.dataset.theme = "light";
+    root.style.colorScheme = "light";
+
+    return () => {
+      if (previousTheme === null) root.removeAttribute("data-theme");
+      else root.setAttribute("data-theme", previousTheme);
+      root.style.colorScheme = previousColorScheme;
+    };
+  }, [natural]);
 
   useEffect(() => {
     if (!authRequest) return;
@@ -91,15 +121,22 @@ export const PublicSiteShell = ({ children }: { children: ReactNode }) => {
 
   return (
     <PublicAuthDialogContext.Provider value={openAuthDialog}>
-      <div className="public-site min-h-dvh bg-slate-50/55 text-slate-900 dark:bg-transparent dark:text-[#edf2ff] print:bg-white print:text-black">
-        <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/90 shadow-sm backdrop-blur dark:border-[#26365f]/80 dark:bg-[#080e20]/85 print:hidden">
+      <div
+        data-appearance={natural ? "natural" : undefined}
+        className={`public-site min-h-dvh text-slate-900 print:bg-white print:text-black ${natural ? "bg-white" : "bg-slate-50/55 dark:bg-transparent dark:text-[#edf2ff]"}`}
+      >
+        <header
+          className={`sticky top-0 z-20 border-b print:hidden ${natural ? "border-slate-200 bg-white" : "border-slate-200/80 bg-white/90 shadow-sm backdrop-blur dark:border-[#26365f]/80 dark:bg-[#080e20]/85"}`}
+        >
           <div className="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:gap-4 sm:px-4 md:px-8">
             <Link
               to="/"
               aria-label="ЕНОТ СЕРВИС — главная"
               className="flex shrink-0 items-center gap-2 text-lg font-extrabold tracking-tight sm:gap-3 sm:text-2xl"
             >
-              <BrandLogo className="size-10 rounded-xl border border-slate-200 shadow-[0_0_22px_rgba(37,99,235,0.18)] sm:size-12 dark:border-[#304373]" />
+              <BrandLogo
+                className={`size-10 rounded-lg border border-slate-200 sm:size-12 dark:border-[#304373] ${natural ? "" : "shadow-[0_0_22px_rgba(37,99,235,0.18)]"}`}
+              />
               <span className="hidden min-[360px]:inline sm:hidden">ЕНОТ</span>
               <span className="hidden sm:inline">ЕНОТ СЕРВИС</span>
             </Link>
@@ -144,14 +181,14 @@ export const PublicSiteShell = ({ children }: { children: ReactNode }) => {
             <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
               <PublicAuthTrigger
                 intent="login"
-                className="grid size-10 place-items-center rounded-xl border border-slate-200 text-slate-700 transition hover:bg-slate-100 sm:hidden dark:border-[#304373] dark:text-[#d5def6] dark:hover:bg-[#152449]"
+                className={`grid size-10 place-items-center border border-slate-200 text-slate-700 transition hover:bg-slate-100 sm:hidden dark:border-[#304373] dark:text-[#d5def6] dark:hover:bg-[#152449] ${natural ? "rounded-md" : "rounded-xl"}`}
               >
                 <LogIn size={17} aria-hidden="true" />
                 <span className="sr-only">Войти</span>
               </PublicAuthTrigger>
               <PublicAuthTrigger
                 intent="login"
-                className="hidden min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-sm font-semibold text-slate-700 hover:bg-slate-100 sm:inline-flex dark:border-[#304373] dark:text-[#d5def6] dark:hover:bg-[#152449]"
+                className={`hidden min-h-10 items-center gap-2 border border-slate-200 px-3 text-sm font-semibold text-slate-700 hover:bg-slate-100 sm:inline-flex dark:border-[#304373] dark:text-[#d5def6] dark:hover:bg-[#152449] ${natural ? "rounded-md" : "rounded-xl"}`}
               >
                 <LogIn size={16} aria-hidden="true" />
                 Войти
@@ -159,7 +196,7 @@ export const PublicSiteShell = ({ children }: { children: ReactNode }) => {
               <PublicAuthTrigger
                 intent="register"
                 nextPath="/orders"
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-blue-600 px-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 sm:gap-2 sm:px-3"
+                className={`inline-flex min-h-10 items-center gap-1.5 bg-blue-600 px-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 sm:gap-2 sm:px-3 ${natural ? "rounded-md" : "rounded-xl"}`}
               >
                 Заявка <ArrowRight size={16} aria-hidden="true" />
               </PublicAuthTrigger>
@@ -169,7 +206,7 @@ export const PublicSiteShell = ({ children }: { children: ReactNode }) => {
                 aria-expanded={mobileNavigationOpen}
                 aria-label={mobileNavigationOpen ? "Закрыть меню" : "Открыть меню"}
                 onClick={() => setMobileNavigationOpen((open) => !open)}
-                className="inline-flex size-10 items-center justify-center rounded-xl border border-slate-200 text-slate-700 transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 xl:hidden dark:border-[#304373] dark:text-[#d5def6] dark:hover:bg-[#152449]"
+                className={`inline-flex size-10 items-center justify-center border border-slate-200 text-slate-700 transition hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 xl:hidden dark:border-[#304373] dark:text-[#d5def6] dark:hover:bg-[#152449] ${natural ? "rounded-md" : "rounded-xl"}`}
               >
                 {mobileNavigationOpen ? (
                   <X size={18} aria-hidden="true" />
@@ -182,7 +219,7 @@ export const PublicSiteShell = ({ children }: { children: ReactNode }) => {
           <nav
             id="public-mobile-navigation"
             aria-label="Мобильная навигация"
-            className={`${mobileNavigationOpen ? "grid" : "hidden"} grid-cols-2 gap-2 border-t border-slate-200/80 bg-white/95 px-3 py-3 sm:px-4 xl:hidden dark:border-[#26365f]/80 dark:bg-[#080e20]/95`}
+            className={`${mobileNavigationOpen ? "grid" : "hidden"} grid-cols-2 gap-2 border-t px-3 py-3 sm:px-4 xl:hidden ${natural ? "border-slate-200 bg-white" : "border-slate-200/80 bg-white/95 dark:border-[#26365f]/80 dark:bg-[#080e20]/95"}`}
           >
             <Link
               to="/uslugi"
@@ -255,7 +292,9 @@ export const PublicSiteShell = ({ children }: { children: ReactNode }) => {
           </nav>
         </header>
         <main>{children}</main>
-        <footer className="border-t border-slate-200/80 bg-white/70 dark:border-[#26365f]/80 dark:bg-[#080e20]/70 print:hidden">
+        <footer
+          className={`border-t print:hidden ${natural ? "border-slate-200 bg-white" : "border-slate-200/80 bg-white/70 dark:border-[#26365f]/80 dark:bg-[#080e20]/70"}`}
+        >
           <div className="mx-auto max-w-7xl px-4 py-8 md:px-8">
             <div className="flex flex-col gap-4 text-sm text-slate-500 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-3">
@@ -341,7 +380,7 @@ export const PublicSiteShell = ({ children }: { children: ReactNode }) => {
             </div>
           </div>
         </footer>
-        {!authRequest && <CookieConsentNotice />}
+        {!authRequest && <CookieConsentNotice natural={natural} />}
       </div>
       <Modal
         open={Boolean(authRequest)}
@@ -350,7 +389,13 @@ export const PublicSiteShell = ({ children }: { children: ReactNode }) => {
         }}
       >
         {authRequest && (
-          <ModalContent className="dark:border-slate-800 dark:bg-slate-950">
+          <ModalContent
+            className={
+              natural
+                ? "!border-slate-200 !bg-white !text-slate-900 shadow-xl [&_*:not(svg)]:!text-slate-900 [&_input]:!bg-white [&_input]:!text-slate-900 [&_input::placeholder]:!text-slate-400 [&_select]:!bg-white [&_select]:!text-slate-900 [&_textarea]:!bg-white [&_textarea]:!text-slate-900 [&_textarea::placeholder]:!text-slate-400"
+                : "dark:border-slate-800 dark:bg-slate-950"
+            }
+          >
             <div className="mb-3 flex items-center justify-between gap-3">
               <ModalTitle className="sr-only">
                 {authRequest.intent === "register"

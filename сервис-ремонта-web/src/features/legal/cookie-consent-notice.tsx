@@ -8,7 +8,7 @@ import {
   saveCookieConsent,
 } from "@/features/legal/cookie-consent";
 
-export const CookieConsentNotice = () => {
+export const CookieConsentNotice = ({ natural = false }: { natural?: boolean }) => {
   const [isVisible, setIsVisible] = useState(
     () => !hasActiveCookieConsent(getCookieConsentStorage()),
   );
@@ -27,7 +27,9 @@ export const CookieConsentNotice = () => {
       className="fixed inset-x-3 bottom-3 z-50 sm:inset-x-auto sm:bottom-5 sm:left-5 sm:w-[360px]"
       role="dialog"
     >
-      <div className="max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-3xl border border-slate-200/90 bg-white/95 p-5 text-slate-900 shadow-[0_28px_70px_-24px_rgba(15,23,42,0.45)] backdrop-blur-md dark:border-[#26365f]/90 dark:bg-[#0c142b]/95 dark:text-[#edf2ff]">
+      <div
+        className={`max-h-[calc(100dvh-1.5rem)] overflow-y-auto border border-slate-200/90 bg-white p-5 text-slate-900 dark:border-[#26365f]/90 dark:bg-[#0c142b]/95 dark:text-[#edf2ff] ${natural ? "rounded-xl shadow-[0_12px_32px_-16px_rgba(15,23,42,0.25)]" : "rounded-3xl shadow-[0_28px_70px_-24px_rgba(15,23,42,0.45)] backdrop-blur-md"}`}
+      >
         <div className="flex items-center gap-2.5">
           <BrandLogo className="size-9 rounded-xl border border-slate-200 shadow-sm dark:border-[#304373]" />
           <span className="text-[11px] font-bold tracking-[0.14em] text-slate-500 uppercase dark:text-[#8b9ac0]">

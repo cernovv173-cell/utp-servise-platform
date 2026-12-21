@@ -13,8 +13,6 @@ import {
 } from "lucide-react";
 
 import { PublicAuthTrigger, PublicSiteShell } from "@/components/public-site-shell";
-import { RaccoonIcon } from "@/components/raccoon-icon";
-import { Reveal } from "@/components/reveal";
 
 import { CustomerOfferHomeBanners } from "@/features/campaigns/customer-offer-home-banners";
 import { CUSTOMER_CATALOG_VISIBILITY_QUERY_KEY } from "@/features/catalog/catalog-visibility";
@@ -23,13 +21,8 @@ import { HolidayClosureBanner } from "@/features/holiday/holiday-closure-banner"
 import { RepairOrderIntakeNotice } from "@/features/orders/repair-order-intake-notice";
 import { HomeReviewShowcase } from "@/features/public/home-review-showcase";
 import { HomeWorkStoriesShowcase } from "@/features/public/home-work-stories-showcase";
-import { PageTurn } from "@/features/public/page-turn";
-import { RepairScenes } from "@/features/public/repair-scenes";
 import { ServicePriceTicker } from "@/features/public/service-price-ticker";
-import { TypewriterText } from "@/features/public/typewriter-text";
 import { VkCommunityCard } from "@/features/public/vk-community-card";
-import { SeasonalHomeBanner } from "@/features/seasonal/seasonal-home-banner";
-import { getDisplayedSeason, useSeasonalTheme } from "@/features/seasonal/use-seasonal-theme";
 
 import { getCatalogVisibility, getCompany, getRepairOrderIntake } from "@/lib/api";
 
@@ -50,7 +43,7 @@ const steps = [
     icon: Wrench,
     title: "Получите точную смету",
     description:
-      "Мастер проведёт диагностику, администратор проверит смету, а сервис сообщит состав и стоимость работ до начала ремонта.",
+      "Мастер проведёт диагностику, а сервис согласует с вами состав и стоимость работ до начала ремонта.",
   },
   {
     icon: CheckCircle2,
@@ -60,7 +53,6 @@ const steps = [
 ];
 
 export const PublicHome = () => {
-  const seasonalTheme = useSeasonalTheme();
   const companyQuery = useQuery({
     queryKey: ["public-company"],
     queryFn: ({ signal }) => getCompany(signal),
@@ -77,276 +69,231 @@ export const PublicHome = () => {
   const company = companyQuery.data?.company;
   const services = (company?.services.length ? company.services : defaultServices).slice(0, 3);
   const servicesVisible = catalogVisibilityQuery.data?.servicesVisible !== false;
-  const serviceName = company?.name ?? "ЕНОТ СЕРВИС";
-  const activeSeason = getDisplayedSeason(seasonalTheme.data?.activeSeason);
+  const phoneHref = company?.phone?.replace(/[^\d+]/gu, "");
 
   return (
-    <PublicSiteShell>
-      <HolidayClosureBanner phoneNumber={company?.phone} />
-      <PageTurn>
-        <section className="relative overflow-hidden border-b border-slate-200/70 dark:border-[#26365f]/70">
-          <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:py-14 md:px-8 md:py-20 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-10">
-            <Reveal className="min-w-0">
-              <div>
-                <p className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-bold tracking-[0.16em] text-blue-700 uppercase dark:border-cyan-400/30 dark:bg-cyan-400/10 dark:text-cyan-200">
-                  <RaccoonIcon motion="peek" className="text-sm" />
-                  Сервис ремонта техники
-                </p>
-                <h1 className="mt-5 max-w-3xl text-4xl leading-tight font-semibold tracking-tight text-slate-950 sm:text-5xl dark:text-white">
-                  <TypewriterText text="Ремонт техники — понятно и без лишних шагов." />
-                </h1>
-                <p className="mt-5 max-w-2xl text-base leading-7 text-slate-600 dark:text-slate-300">
-                  {company?.description ||
-                    "Помогаем вернуть технику к работе, объясняем этапы ремонта и остаёмся на связи."}
-                </p>
-                <div className="mt-7 flex flex-wrap gap-3">
-                  {orderIntakeQuery.data?.acceptingNewOrders === false ? (
-                    <RepairOrderIntakeNotice phone={company?.phone} className="w-full" />
-                  ) : (
-                    <PublicAuthTrigger
-                      intent="register"
-                      nextPath="/orders"
-                      className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 font-semibold text-white shadow-sm transition hover:bg-blue-700 sm:w-auto"
-                    >
-                      Оформить заявку <ArrowRight size={18} aria-hidden="true" />
-                    </PublicAuthTrigger>
-                  )}
-                  {servicesVisible && (
-                    <a
-                      href="#services"
-                      className="inline-flex min-h-12 w-full items-center justify-center rounded-xl border border-slate-200 bg-white/80 px-5 font-semibold text-slate-700 transition hover:bg-slate-100 sm:w-auto dark:border-[#304373] dark:bg-[#0c142b]/70 dark:text-slate-200 dark:hover:bg-[#152449]"
-                    >
-                      Услуги сервиса
-                    </a>
-                  )}
-                  {company?.phone && (
-                    <a
-                      href={`tel:${company.phone.replace(/[^\d+]/gu, "")}`}
-                      aria-label={`Позвонить в сервис: ${company.phone}`}
-                      className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-white/80 px-5 font-semibold text-emerald-800 transition hover:bg-emerald-50 sm:w-auto dark:border-emerald-300/30 dark:bg-emerald-400/10 dark:text-emerald-100 dark:hover:bg-emerald-300/20"
-                    >
-                      <Phone size={17} aria-hidden="true" />
-                      Позвонить
-                    </a>
-                  )}
-                </div>
-                <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">
-                  {serviceName} · аккаунт понадобится только при отправке заявки.
-                </p>
-              </div>
-            </Reveal>
-            <Reveal className="min-w-0" delay={0.12}>
-              {activeSeason !== "NONE" ? (
-                <SeasonalHomeBanner
-                  season={activeSeason}
-                  className="h-full min-h-[250px] sm:min-h-[300px] lg:min-h-[380px]"
-                />
-              ) : (
-                <div className="relative overflow-hidden rounded-[2rem] border border-blue-100 bg-gradient-to-br from-blue-700 via-blue-600 to-cyan-500 p-7 text-white shadow-[0_24px_70px_rgba(37,99,235,0.18)] sm:p-9">
-                  <div className="absolute -top-16 -right-16 size-56 rounded-full border border-white/20" />
-                  <div className="relative">
-                    <div className="grid size-14 place-items-center rounded-2xl bg-white/15 text-2xl backdrop-blur">
-                      <RaccoonIcon motion="bounce" />
-                    </div>
-                    <h2 className="mt-10 max-w-md text-3xl leading-tight font-semibold">
-                      Вы знаете, что происходит с вашей техникой.
-                    </h2>
-                    <div className="mt-7 grid gap-3 text-sm text-blue-50">
-                      {[
-                        "Диагностика до начала работ",
-                        "Связь с сервисом в аккаунте",
-                        "Чек и гарантия после ремонта",
-                      ].map((item) => (
-                        <p key={item} className="flex items-center gap-2">
-                          <CheckCircle2
-                            size={17}
-                            className="shrink-0 text-cyan-200"
-                            aria-hidden="true"
-                          />
-                          {item}
-                        </p>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              )}
-            </Reveal>
-          </div>
-        </section>
-      </PageTurn>
+    <PublicSiteShell appearance="natural">
+      <HolidayClosureBanner appearance="natural" phoneNumber={company?.phone} />
 
-      <PageTurn>
-        <RepairScenes />
-      </PageTurn>
-
-      <PageTurn>
-        <CustomerOfferHomeBanners />
-      </PageTurn>
-
-      <PageTurn>
-        <Reveal>
-          <VkCommunityCard />
-        </Reveal>
-      </PageTurn>
-
-      <PageTurn>
-        <ServicePriceTicker />
-      </PageTurn>
-
-      {servicesVisible && (
-        <PageTurn>
-          <section id="services" className="mx-auto max-w-7xl scroll-mt-24 px-4 py-12 md:px-8">
-            <div className="max-w-2xl">
-              <p className="text-xs font-bold tracking-[0.18em] text-blue-600 uppercase dark:text-cyan-300">
-                Услуги сервиса
-              </p>
-              <h2 className="mt-2 text-3xl font-semibold tracking-tight">
-                <TypewriterText text="Чем можем помочь" />
-              </h2>
-              <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
-                Точный состав и стоимость работ согласуем после диагностики.
-              </p>
-            </div>
-            <div className="mt-6 grid gap-3 md:grid-cols-3">
-              {services.map((service, index) => {
-                const Icon = index === 0 ? ShieldCheck : Wrench;
-                return (
-                  <Reveal key={service} delay={index * 0.08} className="h-full">
-                    <article className="h-full rounded-2xl border border-slate-200 bg-white/90 p-5 shadow-sm dark:border-[#405b9c]/40 dark:bg-[#0c142b]/90">
-                      <div className="grid size-10 place-items-center rounded-xl bg-blue-50 text-blue-700 dark:bg-blue-950/70 dark:text-cyan-200">
-                        <Icon size={20} aria-hidden="true" />
-                      </div>
-                      <h3 className="mt-3 font-semibold">{service}</h3>
-                      <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
-                        Стоимость сообщим до начала ремонта.
-                      </p>
-                    </article>
-                  </Reveal>
-                );
-              })}
-            </div>
-            <div className="mt-5">
-              <Link
-                to="/uslugi"
-                className="inline-flex items-center gap-2 text-sm font-semibold text-blue-700 hover:underline dark:text-cyan-200"
-              >
-                Все услуги и цены
-                <ArrowRight size={16} aria-hidden="true" />
-              </Link>
-            </div>
-          </section>
-        </PageTurn>
-      )}
-
-      <PageTurn>
-        <section
-          id="steps"
-          className="border-y border-slate-200/70 bg-white/45 dark:border-[#26365f]/70 dark:bg-[#080e20]/30"
-        >
-          <div className="mx-auto max-w-7xl px-4 py-12 md:px-8">
-            <div className="max-w-2xl">
-              <p className="text-xs font-bold tracking-[0.18em] text-blue-600 uppercase dark:text-cyan-300">
-                Как всё проходит
-              </p>
-              <h2 className="mt-2 text-3xl font-semibold tracking-tight">
-                <TypewriterText text="Три понятных шага" />
-              </h2>
-            </div>
-            <div className="mt-6 grid gap-3 lg:grid-cols-3">
-              {steps.map(({ icon: Icon, title, description }, index) => (
-                <Reveal key={title} delay={index * 0.08} className="h-full">
-                  <article className="h-full rounded-2xl border border-slate-200 bg-white/90 p-5 dark:border-[#405b9c]/40 dark:bg-[#0c142b]/90">
-                    <div className="flex items-center gap-3">
-                      <div className="grid size-10 place-items-center rounded-xl bg-blue-50 text-blue-700 dark:bg-[#17264b] dark:text-cyan-200">
-                        <Icon size={20} aria-hidden="true" />
-                      </div>
-                      <span className="text-xs font-bold tracking-[0.16em] text-slate-400 uppercase">
-                        0{index + 1}
-                      </span>
-                    </div>
-                    <h3 className="mt-4 font-semibold">{title}</h3>
-                    <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
-                      {description}
-                    </p>
-                  </article>
-                </Reveal>
-              ))}
-            </div>
-          </div>
-        </section>
-      </PageTurn>
-
-      <PageTurn>
-        <Reveal>
-          <GuidesSection />
-        </Reveal>
-      </PageTurn>
-
-      <PageTurn>
-        <Reveal>
-          <HomeReviewShowcase />
-        </Reveal>
-      </PageTurn>
-
-      <PageTurn>
-        <Reveal>
-          <HomeWorkStoriesShowcase />
-        </Reveal>
-      </PageTurn>
-
-      <PageTurn>
-        <section id="contacts" className="mx-auto max-w-7xl scroll-mt-24 px-4 py-12 md:px-8">
-          <Reveal>
-            <div className="grid gap-5 rounded-[2rem] border border-blue-100 bg-blue-50/75 p-6 sm:p-8 lg:grid-cols-[1fr_auto] lg:items-center dark:border-cyan-400/20 dark:bg-[#0d1b38]/80">
-              <div>
-                <p className="text-xs font-bold tracking-[0.18em] text-blue-700 uppercase dark:text-cyan-200">
-                  Контакты
-                </p>
-                <h2 className="mt-2 text-2xl font-semibold">
-                  <TypewriterText text="Свяжитесь с сервисом" />
-                </h2>
-                <div className="mt-4 grid gap-3 text-sm text-slate-600 sm:grid-cols-2 dark:text-slate-300">
-                  {company?.phone && (
-                    <a href={`tel:${company.phone}`} className="flex items-center gap-2">
-                      <Phone size={16} aria-hidden="true" /> {company.phone}
-                    </a>
-                  )}
-                  {company?.email && (
-                    <a href={`mailto:${company.email}`} className="flex items-center gap-2">
-                      <Mail size={16} aria-hidden="true" /> {company.email}
-                    </a>
-                  )}
-                  {company?.address && (
-                    <p className="flex items-start gap-2 sm:col-span-2">
-                      <MapPin size={16} className="mt-0.5 shrink-0" aria-hidden="true" />{" "}
-                      {company.address}
-                    </p>
-                  )}
-                  {company?.hours && (
-                    <p className="flex items-start gap-2 sm:col-span-2">
-                      <Clock3 size={16} className="mt-0.5 shrink-0" aria-hidden="true" />{" "}
-                      {company.hours}
-                    </p>
-                  )}
-                </div>
-              </div>
+      <section className="border-b border-slate-200 bg-white">
+        <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:py-16 md:px-8 md:py-20 lg:grid-cols-[1.15fr_0.85fr] lg:items-center lg:gap-16">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-blue-700">
+              ЕНОТ СЕРВИС <span className="px-1 text-slate-300">/</span> Пушкино
+            </p>
+            <h1 className="mt-4 max-w-3xl text-4xl leading-[1.08] font-semibold tracking-tight text-slate-950 sm:text-5xl lg:text-[3.5rem]">
+              Ремонт компьютеров и ноутбуков
+            </h1>
+            <p className="mt-5 max-w-2xl text-base leading-7 text-slate-600 sm:text-lg">
+              {company?.description ||
+                "Диагностика, согласование стоимости до начала работ и связь с сервисом на каждом этапе."}
+            </p>
+            <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
               {orderIntakeQuery.data?.acceptingNewOrders === false ? (
-                <p className="rounded-xl border border-amber-300/80 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-700/60 dark:bg-amber-950/30 dark:text-amber-100">
-                  Приём новых заявок временно приостановлен. Уже созданные заявки остаются доступны.
-                </p>
+                <RepairOrderIntakeNotice
+                  appearance="natural"
+                  phone={company?.phone}
+                  className="w-full"
+                />
               ) : (
                 <PublicAuthTrigger
                   intent="register"
                   nextPath="/orders"
-                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 font-semibold text-white hover:bg-blue-700"
+                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-blue-700 px-5 font-semibold text-white transition hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
                 >
-                  Оформить заявку <ArrowRight size={18} aria-hidden="true" />
+                  Оставить заявку <ArrowRight size={18} aria-hidden="true" />
                 </PublicAuthTrigger>
               )}
+              {company?.phone && (
+                <a
+                  href={`tel:${phoneHref}`}
+                  aria-label={`Позвонить в сервис: ${company.phone}`}
+                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-md border border-slate-300 bg-white px-5 font-semibold text-slate-800 transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+                >
+                  <Phone size={17} aria-hidden="true" />
+                  Позвонить
+                </a>
+              )}
+              {servicesVisible && (
+                <a
+                  href="#services"
+                  className="inline-flex min-h-12 items-center justify-center rounded-md px-4 font-semibold text-blue-700 transition hover:bg-blue-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+                >
+                  Услуги и цены
+                </a>
+              )}
             </div>
-          </Reveal>
+            <p className="mt-4 text-sm text-slate-500">
+              {company?.name ?? "ЕНОТ СЕРВИС"} · аккаунт понадобится только при отправке заявки.
+            </p>
+          </div>
+
+          <aside className="border-t border-slate-200 pt-6 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-9">
+            <p className="text-xs font-bold tracking-[0.14em] text-slate-500 uppercase">
+              Перед началом ремонта
+            </p>
+            <h2 className="mt-3 text-2xl leading-snug font-semibold tracking-tight text-slate-900">
+              Сначала разбираемся — потом ремонтируем
+            </h2>
+            <ul className="mt-5 divide-y divide-slate-200 text-sm">
+              {[
+                "Проверяем устройство и причину неисправности",
+                "Объясняем стоимость и согласуем работу с вами",
+                "Показываем статус заявки в личном кабинете",
+              ].map((item) => (
+                <li key={item} className="flex gap-3 py-3 text-slate-700 first:pt-0 last:pb-0">
+                  <CheckCircle2
+                    size={18}
+                    className="mt-0.5 shrink-0 text-blue-700"
+                    aria-hidden="true"
+                  />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-6 grid gap-3 border-t border-slate-200 pt-5 text-sm text-slate-600 sm:grid-cols-2">
+              {company?.hours && (
+                <p className="flex items-start gap-2">
+                  <Clock3 size={16} className="mt-0.5 shrink-0 text-slate-500" aria-hidden="true" />
+                  {company.hours}
+                </p>
+              )}
+              {company?.address && (
+                <p className="flex items-start gap-2">
+                  <MapPin size={16} className="mt-0.5 shrink-0 text-slate-500" aria-hidden="true" />
+                  {company.address}
+                </p>
+              )}
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <ServicePriceTicker natural />
+      <CustomerOfferHomeBanners natural />
+
+      {servicesVisible && (
+        <section id="services" className="mx-auto max-w-7xl scroll-mt-24 px-4 py-14 md:px-8">
+          <div className="max-w-2xl">
+            <p className="text-sm font-semibold text-blue-700">Услуги сервиса</p>
+            <h2 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950">
+              Чем можем помочь
+            </h2>
+            <p className="mt-3 text-sm leading-6 text-slate-600">
+              Точный состав и стоимость работ согласуем после диагностики.
+            </p>
+          </div>
+          <div className="mt-7 grid gap-3 md:grid-cols-3">
+            {services.map((service, index) => {
+              const Icon = index === 0 ? ShieldCheck : Wrench;
+              return (
+                <article
+                  key={service}
+                  className="h-full rounded-xl border border-slate-200 bg-white p-5"
+                >
+                  <div className="grid size-10 place-items-center rounded-lg bg-slate-100 text-slate-700">
+                    <Icon size={20} aria-hidden="true" />
+                  </div>
+                  <h3 className="mt-4 font-semibold text-slate-900">{service}</h3>
+                  <p className="mt-2 text-sm leading-6 text-slate-600">
+                    Стоимость сообщим до начала ремонта.
+                  </p>
+                </article>
+              );
+            })}
+          </div>
+          <Link
+            to="/uslugi"
+            className="mt-5 inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-blue-700 hover:underline"
+          >
+            Все услуги и цены <ArrowRight size={16} aria-hidden="true" />
+          </Link>
         </section>
-      </PageTurn>
+      )}
+
+      <section id="steps" className="border-y border-slate-200 bg-slate-50">
+        <div className="mx-auto max-w-7xl px-4 py-14 md:px-8">
+          <div className="max-w-2xl">
+            <p className="text-sm font-semibold text-blue-700">Как всё проходит</p>
+            <h2 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950">
+              Три понятных шага
+            </h2>
+          </div>
+          <ol className="mt-7 grid gap-6 lg:grid-cols-3">
+            {steps.map(({ icon: Icon, title, description }, index) => (
+              <li key={title} className="border-t border-slate-300 pt-4">
+                <div className="flex items-center gap-3 text-sm font-semibold text-slate-500">
+                  <span className="grid size-9 place-items-center rounded-lg bg-white text-slate-700">
+                    <Icon size={18} aria-hidden="true" />
+                  </span>
+                  <span>0{index + 1}</span>
+                </div>
+                <h3 className="mt-4 font-semibold text-slate-900">{title}</h3>
+                <p className="mt-2 text-sm leading-6 text-slate-600">{description}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      <VkCommunityCard natural />
+      <GuidesSection natural />
+      <HomeReviewShowcase />
+      <HomeWorkStoriesShowcase />
+
+      <section id="contacts" className="mx-auto max-w-7xl scroll-mt-24 px-4 py-14 md:px-8">
+        <div className="grid gap-6 border-t border-slate-200 pt-8 lg:grid-cols-[1fr_auto] lg:items-center">
+          <div>
+            <p className="text-sm font-semibold text-blue-700">Контакты</p>
+            <h2 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950">
+              Свяжитесь с сервисом
+            </h2>
+            <div className="mt-4 grid gap-3 text-sm text-slate-600 sm:grid-cols-2">
+              {company?.phone && (
+                <a
+                  href={`tel:${phoneHref}`}
+                  className="flex items-center gap-2 hover:text-blue-700"
+                >
+                  <Phone size={16} aria-hidden="true" /> {company.phone}
+                </a>
+              )}
+              {company?.email && (
+                <a
+                  href={`mailto:${company.email}`}
+                  className="flex items-center gap-2 hover:text-blue-700"
+                >
+                  <Mail size={16} aria-hidden="true" /> {company.email}
+                </a>
+              )}
+              {company?.address && (
+                <p className="flex items-start gap-2 sm:col-span-2">
+                  <MapPin size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+                  {company.address}
+                </p>
+              )}
+              {company?.hours && (
+                <p className="flex items-start gap-2 sm:col-span-2">
+                  <Clock3 size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+                  {company.hours}
+                </p>
+              )}
+            </div>
+          </div>
+          {orderIntakeQuery.data?.acceptingNewOrders === false ? (
+            <p className="max-w-md rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
+              Приём новых заявок временно приостановлен. Уже созданные заявки остаются доступны.
+            </p>
+          ) : (
+            <PublicAuthTrigger
+              intent="register"
+              nextPath="/orders"
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-md bg-blue-700 px-5 font-semibold text-white transition hover:bg-blue-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
+            >
+              Оставить заявку <ArrowRight size={18} aria-hidden="true" />
+            </PublicAuthTrigger>
+          )}
+        </div>
+      </section>
     </PublicSiteShell>
   );
 };

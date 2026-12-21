@@ -18,7 +18,7 @@ const toneStyles = {
   },
 } as const;
 
-export const GuideCardGrid = () => (
+export const GuideCardGrid = ({ natural = false }: { natural?: boolean }) => (
   <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
     {guides.map((guide, index) => {
       const Icon = guide.icon;
@@ -29,10 +29,12 @@ export const GuideCardGrid = () => (
           key={guide.slug}
           to={guide.href}
           aria-label={`Открыть памятку: ${guide.title}`}
-          className="group flex h-full flex-col rounded-3xl border border-slate-200 bg-white/95 p-5 shadow-sm transition hover:-translate-y-1 hover:border-blue-200 hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 md:p-6 dark:border-[#405b9c]/40 dark:bg-[#0c142b]/90 dark:hover:border-cyan-400/35 dark:hover:shadow-[0_18px_42px_rgba(0,0,0,0.28)]"
+          className={`group flex h-full flex-col border border-slate-200 bg-white p-5 transition hover:border-blue-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 md:p-6 dark:border-[#405b9c]/40 dark:bg-[#0c142b]/90 dark:hover:border-cyan-400/35 ${natural ? "rounded-xl" : "rounded-3xl bg-white/95 shadow-sm hover:-translate-y-1 hover:shadow-lg dark:hover:shadow-[0_18px_42px_rgba(0,0,0,0.28)]"}`}
         >
           <div className="flex items-start justify-between gap-3">
-            <span className={`grid size-12 place-items-center rounded-2xl ${tone.icon}`}>
+            <span
+              className={`grid size-12 place-items-center ${natural ? "rounded-lg bg-slate-100 text-slate-700" : `rounded-2xl ${tone.icon}`}`}
+            >
               <Icon size={23} aria-hidden="true" />
             </span>
             <span className="text-xs font-bold tracking-[0.16em] text-slate-400 uppercase">
@@ -40,7 +42,7 @@ export const GuideCardGrid = () => (
             </span>
           </div>
           <span
-            className={`mt-5 w-fit rounded-full px-2.5 py-1 text-[11px] font-bold tracking-[0.12em] uppercase ${tone.badge}`}
+            className={`mt-5 w-fit px-2.5 py-1 text-[11px] font-bold tracking-[0.12em] uppercase ${natural ? "rounded-md bg-slate-100 text-slate-600" : `rounded-full ${tone.badge}`}`}
           >
             {guide.category}
           </span>
@@ -55,7 +57,7 @@ export const GuideCardGrid = () => (
             <ArrowRight
               size={16}
               aria-hidden="true"
-              className="transition-transform group-hover:translate-x-1"
+              className={natural ? "" : "transition-transform group-hover:translate-x-1"}
             />
           </span>
         </Link>

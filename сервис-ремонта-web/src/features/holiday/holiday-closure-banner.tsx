@@ -21,6 +21,7 @@ import {
 
 type HolidayClosureBannerProps = {
   phoneNumber?: string;
+  appearance?: "default" | "natural";
 };
 
 const countdownItems = [
@@ -32,7 +33,10 @@ const countdownItems = [
 
 const maxAnnouncementCheckDelayMs = 24 * 60 * 60 * 1_000;
 
-export const HolidayClosureBanner = ({ phoneNumber }: HolidayClosureBannerProps) => {
+export const HolidayClosureBanner = ({
+  phoneNumber,
+  appearance = "default",
+}: HolidayClosureBannerProps) => {
   const [now, setNow] = useState(() => Date.now());
   const fireSettingsQuery = useFlowingFireSettings();
   const fireEffect = fireSettingsQuery.data?.closure ?? DEFAULT_FLOWING_FIRE_SETTINGS.closure;
@@ -65,6 +69,50 @@ export const HolidayClosureBanner = ({ phoneNumber }: HolidayClosureBannerProps)
 
   const emergencyPhone = settings.phoneNumber.trim() || phoneNumber?.trim();
   const dialNumber = emergencyPhone?.replace(/[^\d+]/gu, "");
+
+  if (appearance === "natural") {
+    return (
+      <section
+        aria-label="График работы в новогодние праздники"
+        className="mx-auto w-full max-w-7xl px-4 py-5 md:px-8"
+      >
+        <div className="grid gap-6 rounded-xl border border-amber-300 bg-amber-50 p-5 text-slate-900 sm:p-6 lg:grid-cols-[1fr_auto] lg:items-center">
+          <div>
+            <p className="text-sm font-semibold text-amber-900">{settings.title}</p>
+            <h2 className="mt-2 text-2xl font-semibold tracking-tight">{settings.message}</h2>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-700">
+              {getClosureScheduleText(settings)}
+            </p>
+            {dialNumber && (
+              <a
+                href={`tel:${dialNumber}`}
+                className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-md bg-blue-700 px-4 text-sm font-semibold text-white hover:bg-blue-800"
+                aria-label={`Если заказ срочный, позвоните по номеру ${emergencyPhone}`}
+              >
+                <Phone size={17} aria-hidden="true" />
+                Если заказ срочный — звоните: {emergencyPhone}
+              </a>
+            )}
+          </div>
+          <div className="min-w-60 border-t border-amber-200 pt-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6">
+            <p className="text-sm font-semibold text-slate-700">До открытия</p>
+            <div className="mt-3 grid grid-cols-4 gap-3">
+              {countdownItems.map(([key, label]) => (
+                <div key={key} className="text-center">
+                  <p className="font-mono text-2xl font-semibold text-slate-900 tabular-nums">
+                    {String(countdown[key]).padStart(2, "0")}
+                  </p>
+                  <p className="mt-1 text-[10px] font-semibold tracking-wide text-slate-600">
+                    {label}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section
