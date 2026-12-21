@@ -19,7 +19,7 @@ export const HomeReviewShowcase = () => {
   return (
     <section
       id="reviews"
-      className="mx-auto max-w-7xl scroll-mt-24 px-4 py-12 md:px-8"
+      className="mx-auto max-w-7xl scroll-mt-24 px-4 py-16 md:px-8"
       aria-labelledby="home-review-showcase-title"
     >
       <div className="max-w-2xl">
@@ -38,7 +38,7 @@ export const HomeReviewShowcase = () => {
         {reviews.map((review) => (
           <article
             key={review.id}
-            className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-[#405b9c]/40 dark:bg-[#0c142b]/85"
+            className="overflow-hidden rounded-2xl border border-slate-200 bg-white/85 shadow-sm dark:border-[#405b9c]/40 dark:bg-[#0c142b]/85"
           >
             {review.hasWorkPhoto && (
               <img
