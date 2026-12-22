@@ -9,8 +9,8 @@ import { Reveal } from "@/components/reveal";
 
 import { useAuth } from "@/features/auth/auth-context";
 import { type ServicePage, servicePages } from "@/features/services/service-pages-content";
-import { ServicePriceList } from "@/features/services/service-price-list";
 import { ServiceRequestButton } from "@/features/services/service-request-button";
+import { ServiceWorkList } from "@/features/services/service-work-list";
 
 import { getCompany } from "@/lib/api";
 
@@ -103,12 +103,12 @@ export const ServiceLandingPage = ({ page }: { page: ServicePage }) => {
                     <RaccoonIcon motion="peek" className="text-2xl" />
                   </div>
                   <h2 className="mt-7 text-2xl leading-tight font-semibold">
-                    Понятная смета до начала работ
+                    Понятный план работ до начала ремонта
                   </h2>
                   <ul className="mt-5 grid gap-2.5 text-sm text-blue-50">
                     {[
                       "Диагностика и объяснение причины",
-                      "Согласование состава работ и цены",
+                      "Согласование плана до начала ремонта",
                       "Гарантия и документы после ремонта",
                     ].map((item) => (
                       <li key={item} className="flex items-start gap-2">
@@ -176,24 +176,24 @@ export const ServiceLandingPage = ({ page }: { page: ServicePage }) => {
       </section>
 
       <section
-        id="prices"
+        id="works"
         className="scroll-mt-24 border-y border-slate-200/70 bg-white/45 dark:border-[#26365f]/70 dark:bg-[#080e20]/30"
       >
         <div className="mx-auto grid max-w-7xl gap-6 px-4 py-12 md:px-8 lg:grid-cols-[0.85fr_1.15fr] lg:items-start">
           <Reveal>
             <div>
               <p className="text-xs font-bold tracking-[0.18em] text-blue-600 uppercase dark:text-cyan-300">
-                Цены
+                Возможные работы
               </p>
-              <h2 className="mt-2 text-3xl font-semibold tracking-tight">Стоимость работ</h2>
+              <h2 className="mt-2 text-3xl font-semibold tracking-tight">Что может понадобиться</h2>
               <p className="mt-3 text-sm leading-6 text-slate-500 dark:text-slate-400">
-                {page.priceNotice}
+                {page.workNotice}
               </p>
               <ServiceRequestButton className={`${primaryButton} mt-6`} />
             </div>
           </Reveal>
           <Reveal delay={0.1}>
-            <ServicePriceList page={page} />
+            <ServiceWorkList page={page} />
           </Reveal>
         </div>
       </section>
@@ -305,7 +305,7 @@ export const ServiceLandingPage = ({ page }: { page: ServicePage }) => {
             </h2>
             <p className="mt-2 text-sm leading-6 text-blue-50">
               Опишите устройство и неисправность. Аккаунт понадобится только при отправке заявки —
-              стоимость согласуем до начала работ.
+              план ремонта согласуем до начала работ.
             </p>
           </div>
           <div className="flex flex-wrap gap-3">

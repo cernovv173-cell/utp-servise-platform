@@ -1,4 +1,4 @@
-import type { CustomerServicePrice, RepairDeviceType, StoredRepairDeviceType } from "@/lib/api";
+import type { PublicService, RepairDeviceType, StoredRepairDeviceType } from "@/lib/api";
 
 export const serviceCatalogFilters = [
   { value: "ALL", label: "Все услуги" },
@@ -21,23 +21,21 @@ const deviceOrder: RepairDeviceType[] = ["COMPUTER", "LAPTOP", "MONOBLOCK"];
 export const getServiceDeviceLabels = (deviceTypes: StoredRepairDeviceType[]) =>
   deviceOrder.filter((type) => deviceTypes.includes(type)).map((type) => deviceLabels[type]);
 
-export const filterServicePrices = (
-  prices: CustomerServicePrice[],
+export const filterServices = (
+  services: PublicService[],
   filter: ServiceCatalogFilter,
   searchTerm: string,
-): CustomerServicePrice[] => {
+): PublicService[] => {
   const normalizedSearch = searchTerm.trim().toLocaleLowerCase("ru-RU");
 
-  return prices.filter((price) => {
+  return services.filter((service) => {
     const matchesFilter =
       filter === "ALL" ||
       (filter === "SOFTWARE"
-        ? price.serviceCategory === "SOFTWARE"
-        : price.deviceTypes.includes(filter));
-    const matchesSearch = price.name.toLocaleLowerCase("ru-RU").includes(normalizedSearch);
+        ? service.serviceCategory === "SOFTWARE"
+        : service.deviceTypes.includes(filter));
+    const matchesSearch = service.name.toLocaleLowerCase("ru-RU").includes(normalizedSearch);
 
     return matchesFilter && matchesSearch;
   });
 };
-
-export const formatServicePrice = (value: number) => `${value.toLocaleString("ru-RU")} ₽`;

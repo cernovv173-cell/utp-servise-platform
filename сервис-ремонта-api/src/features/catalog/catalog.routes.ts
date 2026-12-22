@@ -190,6 +190,42 @@ export const createCatalogRouter = (
   );
 
   router.get(
+    "/public/services",
+    validateRequest({ query: servicePriceQuery }),
+    async (_request, response) => {
+      response.set("Cache-Control", "no-store");
+      const { deviceType: requestedDeviceType } = (
+        response.locals.input as {
+          readonly query: z.infer<typeof servicePriceQuery>;
+        }
+      ).query;
+      if (!(await readCatalogVisibility(database)).servicesVisible) {
+        response.json({ services: [] });
+        return;
+      }
+      const services = await database.repairCatalogItem.findMany({
+        where: {
+          type: "SERVICE",
+          active: true,
+          deviceTypes: { hasSome: [...supportedRepairDeviceTypes] },
+          ...(requestedDeviceType
+            ? { deviceTypes: { has: requestedDeviceType } }
+            : {}),
+        },
+        select: {
+          id: true,
+          name: true,
+          deviceTypes: true,
+          serviceCategory: true,
+        },
+        orderBy: { name: "asc" },
+        take: 100,
+      });
+      response.json({ services });
+    },
+  );
+
+  router.get(
     "/catalog",
     requireAuth,
     requireStaffPermission("inventory", "repairs"),

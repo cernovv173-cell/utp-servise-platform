@@ -115,7 +115,7 @@ test("catalog visibility is public to read and administrator-only to update", as
   assert.equal(invalid.status, 400);
 });
 
-test("public service prices are withheld when services are hidden", async (t) => {
+test("public service catalog is withheld when services are hidden", async (t) => {
   let serviceCatalogReads = 0;
   const databaseClient = {
     appSetting: {
@@ -143,10 +143,15 @@ test("public service prices are withheld when services are hidden", async (t) =>
   const address = server.address();
   assert.ok(address && typeof address !== "string");
 
-  const response = await fetch(
+  const pricesResponse = await fetch(
     `http://127.0.0.1:${address.port}/api/public/service-prices`,
   );
-  assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { prices: [] });
+  assert.equal(pricesResponse.status, 200);
+  assert.deepEqual(await pricesResponse.json(), { prices: [] });
+  const servicesResponse = await fetch(
+    `http://127.0.0.1:${address.port}/api/public/services`,
+  );
+  assert.equal(servicesResponse.status, 200);
+  assert.deepEqual(await servicesResponse.json(), { services: [] });
   assert.equal(serviceCatalogReads, 0);
 });

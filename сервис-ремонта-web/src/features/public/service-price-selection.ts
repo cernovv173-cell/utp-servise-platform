@@ -1,8 +1,6 @@
-import type { CustomerServicePrice } from "@/lib/api";
-
 /**
- * Popular works shown in the guest home price ticker. Only names that exist in the
- * active service price list are used, so the strip never shows an invented amount.
+ * Popular works shown on the guest home page. Only names that exist in the active
+ * public service catalog are used, so the page never shows an unpublished service.
  */
 export const featuredHomeServiceNames = [
   "Диагностика ПК",
@@ -17,16 +15,13 @@ export const featuredHomeServiceNames = [
   "Вызов к заказчику",
 ] as const;
 
-const minimumFeaturedPrices = 3;
+const minimumFeaturedServices = 3;
 
-export const pickHomeServicePrices = (
-  prices: CustomerServicePrice[],
-  limit = 10,
-): CustomerServicePrice[] => {
-  const byName = new Map(prices.map((price) => [price.name, price]));
+export const pickHomeServices = <T extends { name: string }>(services: T[], limit = 10): T[] => {
+  const byName = new Map(services.map((service) => [service.name, service]));
   const featured = featuredHomeServiceNames
     .map((name) => byName.get(name))
-    .filter((price): price is CustomerServicePrice => Boolean(price));
-  const selected = featured.length >= minimumFeaturedPrices ? featured : prices;
+    .filter((service): service is T => Boolean(service));
+  const selected = featured.length >= minimumFeaturedServices ? featured : services;
   return selected.slice(0, limit);
 };

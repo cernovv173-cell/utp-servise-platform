@@ -64,7 +64,7 @@ export const ServicesIndexPage = ({
             </h1>
             <p className="mt-4 text-base leading-7 text-slate-600 dark:text-slate-300">
               Ремонт компьютеров и ноутбуков, чистка от пыли, замена экрана и восстановление данных.
-              Цены берём из действующего прайса, а точную смету согласуем до начала работ.
+              После диагностики согласуем с вами состав работ до начала ремонта.
             </p>
             <div className="mt-7 flex flex-wrap gap-3">
               <ServiceRequestButton className={primaryButton} />
@@ -101,7 +101,7 @@ export const ServicesIndexPage = ({
           </p>
           <h2 className="mt-2 text-3xl font-semibold tracking-tight">С чем можем помочь</h2>
           <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
-            Выберите услугу, чтобы увидеть состав работ и цены из прайса.
+            Выберите направление, чтобы узнать о возможных работах и подготовке к ремонту.
           </p>
         </div>
 
@@ -122,7 +122,7 @@ export const ServicesIndexPage = ({
                     {page.cardSummary}
                   </p>
                   <span className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-blue-700 dark:text-cyan-200">
-                    Цены и условия
+                    Подробнее
                     <ArrowRight
                       size={15}
                       className="transition group-hover:translate-x-0.5"
@@ -141,7 +141,7 @@ export const ServicesIndexPage = ({
               </div>
               <h3 className="mt-4 text-lg font-semibold">Другая неисправность?</h3>
               <p className="mt-2 flex-1 text-sm leading-6 text-slate-600 dark:text-slate-300">
-                Опишите проблему — подскажем, что можно сделать и сколько будет стоить диагностика.
+                Опишите проблему — подскажем, с чего начать и как подготовить устройство.
               </p>
               <div className="mt-4">
                 <ServiceRequestButton
@@ -173,8 +173,8 @@ export const ServicesIndexPage = ({
             {[
               {
                 icon: ShieldCheck,
-                title: "Смета до ремонта",
-                text: "Сначала диагностика и согласование стоимости, потом работы.",
+                title: "Согласование до ремонта",
+                text: "Сначала диагностика и согласование плана работ, затем ремонт.",
               },
               {
                 icon: Wrench,

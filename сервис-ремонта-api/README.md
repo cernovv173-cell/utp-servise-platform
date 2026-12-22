@@ -193,15 +193,15 @@ estimates, and work acts are not changed. Spare-part visibility is not controlle
 parts remain listed in repair estimates and acts for customer transparency. Settings use the existing
 `AppSetting` table and do not require a database migration.
 
-## Public service prices
+## Public service catalog
 
-The guest web landing page reads the active service price list from
-`GET /public/service-prices`. The public response contains only `id`, `name`, `unitPriceRub`,
-`deviceTypes`, and `serviceCategory` for active `SERVICE` catalog entries (up to 100) and never
-exposes stock, spare parts, products, or user data. The website uses these fields to show the
-complete public service directory with search and device/software filters. Prices remain a guide;
-the final estimate is agreed after diagnosis. The site does not substitute invented or approximate
-amounts when the list is empty.
+The guest website reads the active service catalog from `GET /public/services`. Its response
+contains only `id`, `name`, `deviceTypes`, and `serviceCategory` for active `SERVICE` catalog entries
+(up to 100); it does not include prices, stock, spare parts, products, or user data. The website uses
+this metadata to show the public service directory with search and device/software filters.
+`GET /public/service-prices` remains available for compatibility with older clients; new public
+website pages should use `/public/services`. Signed-in customers can read service prices through
+`GET /customer/service-prices`.
 
 ## Product shop
 

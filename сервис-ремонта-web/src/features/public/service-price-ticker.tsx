@@ -3,24 +3,22 @@ import { BadgeRussianRuble, Pause, Play } from "lucide-react";
 import { useState } from "react";
 
 import { CUSTOMER_CATALOG_VISIBILITY_QUERY_KEY } from "@/features/catalog/catalog-visibility";
-import { pickHomeServicePrices } from "@/features/public/service-price-selection";
 
-import { getCatalogVisibility, getCustomerServicePrices, getPublicServicePrices } from "@/lib/api";
+import { getCatalogVisibility, getCustomerServicePrices } from "@/lib/api";
 
 const formatRub = (value: number) => `${value.toLocaleString("ru-RU")} ₽`;
 
-export const ServicePriceTicker = ({ token }: { token?: string | null }) => {
+export const ServicePriceTicker = ({ token }: { token: string }) => {
   const pricesQuery = useQuery({
-    queryKey: token ? ["customer-service-prices", token] : ["public-service-prices"],
-    queryFn: ({ signal }) =>
-      token ? getCustomerServicePrices(token, signal) : getPublicServicePrices(signal),
+    queryKey: ["customer-service-prices", token],
+    queryFn: ({ signal }) => getCustomerServicePrices(token, signal),
   });
   const visibilityQuery = useQuery({
     queryKey: CUSTOMER_CATALOG_VISIBILITY_QUERY_KEY,
     queryFn: ({ signal }) => getCatalogVisibility(signal),
   });
   const [paused, setPaused] = useState<boolean | null>(null);
-  const prices = pickHomeServicePrices(pricesQuery.data?.prices ?? []);
+  const prices = pricesQuery.data?.prices ?? [];
 
   if (visibilityQuery.data?.servicesVisible === false || prices.length === 0) return null;
 

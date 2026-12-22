@@ -684,6 +684,11 @@ export type CustomerServicePrice = Omit<
   "deviceTypes"
 > & { deviceTypes: StoredRepairDeviceType[] };
 
+export type PublicService = Omit<
+  Pick<RepairCatalogItem, "id" | "name" | "deviceTypes" | "serviceCategory">,
+  "deviceTypes"
+> & { deviceTypes: StoredRepairDeviceType[] };
+
 export type AdminCustomer = {
   id: string;
   email: string | null;
@@ -1603,9 +1608,9 @@ export const getCustomerServicePrices = (
     },
   );
 
-export const getPublicServicePrices = (signal?: AbortSignal, deviceType?: RepairDeviceType) =>
-  apiRequest<{ prices: CustomerServicePrice[] }>(
-    `/public/service-prices${deviceType ? `?deviceType=${deviceType}` : ""}`,
+export const getPublicServices = (signal?: AbortSignal, deviceType?: RepairDeviceType) =>
+  apiRequest<{ services: PublicService[] }>(
+    `/public/services${deviceType ? `?deviceType=${deviceType}` : ""}`,
     null,
     {
       signal,

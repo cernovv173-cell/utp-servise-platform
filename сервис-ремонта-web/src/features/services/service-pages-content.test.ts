@@ -20,13 +20,27 @@ describe("service page content", () => {
     }
   });
 
-  it("provides price names, steps and FAQ for every page", () => {
+  it("provides possible work descriptions, steps and FAQ for every page", () => {
     for (const page of servicePages) {
-      expect(page.priceItems.length).toBeGreaterThan(0);
-      expect(page.priceNotice.length).toBeGreaterThan(40);
+      expect(page.workItems.length).toBeGreaterThan(0);
+      expect(page.workNotice.length).toBeGreaterThan(40);
       expect(page.steps.length).toBeGreaterThanOrEqual(3);
       expect(page.faq.length).toBeGreaterThanOrEqual(3);
       expect(page.includes.length).toBeGreaterThanOrEqual(4);
+
+      const publicCopy = [
+        page.metaTitle,
+        page.metaDescription,
+        page.heading,
+        page.intro,
+        ...page.facts,
+        ...page.includes.flatMap(({ title, text }) => [title, text]),
+        ...page.workItems.map(({ name }) => name),
+        page.workNotice,
+        ...page.steps.flatMap(({ title, text }) => [title, text]),
+        ...page.faq.flatMap(({ question, answer }) => [question, answer]),
+      ].join(" ");
+      expect(publicCopy).not.toMatch(/₽|\bруб(?:\.|лей|ля)?\b/iu);
     }
   });
 });

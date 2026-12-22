@@ -24,21 +24,17 @@ import { HomeReviewShowcase } from "@/features/public/home-review-showcase";
 import { HomeWorkStoriesShowcase } from "@/features/public/home-work-stories-showcase";
 import { PageTurn } from "@/features/public/page-turn";
 import { RepairScenes } from "@/features/public/repair-scenes";
-import { pickHomeServicePrices } from "@/features/public/service-price-selection";
-import { ServicePriceTicker } from "@/features/public/service-price-ticker";
+import { pickHomeServices } from "@/features/public/service-price-selection";
 import { TypewriterText } from "@/features/public/typewriter-text";
 import { VkCommunityCard } from "@/features/public/vk-community-card";
 import { SeasonalHomeBanner } from "@/features/seasonal/seasonal-home-banner";
 import { getDisplayedSeason, useSeasonalTheme } from "@/features/seasonal/use-seasonal-theme";
-import {
-  formatServicePrice,
-  getServiceDeviceLabels,
-} from "@/features/services/service-catalog-model";
+import { getServiceDeviceLabels } from "@/features/services/service-catalog-model";
 
 import {
   getCatalogVisibility,
   getCompany,
-  getPublicServicePrices,
+  getPublicServices,
   getRepairOrderIntake,
 } from "@/lib/api";
 
@@ -51,9 +47,8 @@ const steps = [
   },
   {
     icon: Wrench,
-    title: "Получите точную смету",
-    description:
-      "Мастер проведёт диагностику, администратор проверит смету, а сервис сообщит состав и стоимость работ до начала ремонта.",
+    title: "Узнайте план ремонта",
+    description: "Мастер проведёт диагностику и объяснит состав работ до начала ремонта.",
   },
   {
     icon: CheckCircle2,
@@ -77,13 +72,13 @@ export const PublicHome = () => {
     queryKey: CUSTOMER_CATALOG_VISIBILITY_QUERY_KEY,
     queryFn: ({ signal }) => getCatalogVisibility(signal),
   });
-  const servicePricesQuery = useQuery({
-    queryKey: ["public-service-prices"],
-    queryFn: ({ signal }) => getPublicServicePrices(signal),
+  const servicesQuery = useQuery({
+    queryKey: ["public-services"],
+    queryFn: ({ signal }) => getPublicServices(signal),
     staleTime: 60_000,
   });
   const company = companyQuery.data?.company;
-  const services = pickHomeServicePrices(servicePricesQuery.data?.prices ?? [], 6);
+  const services = pickHomeServices(servicesQuery.data?.services ?? [], 6);
   const servicesVisible = catalogVisibilityQuery.data?.servicesVisible !== false;
   const serviceName = company?.name ?? "ЕНОТ СЕРВИС";
   const activeSeason = getDisplayedSeason(seasonalTheme.data?.activeSeason);
@@ -197,10 +192,6 @@ export const PublicHome = () => {
         </Reveal>
       </PageTurn>
 
-      <PageTurn>
-        <ServicePriceTicker />
-      </PageTurn>
-
       {servicesVisible && (
         <PageTurn>
           <section id="services" className="mx-auto max-w-7xl scroll-mt-24 px-4 py-12 md:px-8">
@@ -212,19 +203,19 @@ export const PublicHome = () => {
                 <TypewriterText text="Чем можем помочь" />
               </h2>
               <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
-                Популярные работы с ценами из прайса. Итоговый состав согласуем после диагностики.
+                Популярные услуги сервиса. Состав работ согласуем после диагностики.
               </p>
             </div>
-            {servicePricesQuery.isLoading ? (
+            {servicesQuery.isLoading ? (
               <p className="mt-6 text-sm text-slate-500 dark:text-slate-400">
-                Загружаем актуальные цены…
+                Загружаем список услуг…
               </p>
-            ) : servicePricesQuery.isError ? (
+            ) : servicesQuery.isError ? (
               <div className="mt-6 flex flex-wrap items-center gap-3 text-sm text-rose-700 dark:text-rose-300">
-                <p role="alert">Не удалось загрузить актуальный прайс.</p>
+                <p role="alert">Не удалось загрузить список услуг.</p>
                 <button
                   type="button"
-                  onClick={() => void servicePricesQuery.refetch()}
+                  onClick={() => void servicesQuery.refetch()}
                   className="min-h-10 rounded-lg border border-rose-300 px-3 font-semibold transition hover:bg-rose-50 dark:border-rose-300/30 dark:hover:bg-rose-300/10"
                 >
                   Повторить
@@ -232,7 +223,7 @@ export const PublicHome = () => {
               </div>
             ) : services.length === 0 ? (
               <p className="mt-6 text-sm text-slate-500 dark:text-slate-400">
-                В прайсе пока нет опубликованных услуг.
+                В каталоге пока нет опубликованных услуг.
               </p>
             ) : (
               <ul className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -258,14 +249,6 @@ export const PublicHome = () => {
                             </li>
                           ))}
                         </ul>
-                        <p className="mt-4 flex items-baseline justify-between gap-3 border-t border-slate-100 pt-3 dark:border-[#26365f]">
-                          <span className="text-xs text-slate-500 dark:text-slate-400">
-                            Работа по прайсу
-                          </span>
-                          <strong className="text-lg font-semibold text-slate-950 tabular-nums dark:text-white">
-                            {formatServicePrice(service.unitPriceRub)}
-                          </strong>
-                        </p>
                       </article>
                     </Reveal>
                   </li>
@@ -277,7 +260,7 @@ export const PublicHome = () => {
                 to="/uslugi"
                 className="inline-flex items-center gap-2 text-sm font-semibold text-blue-700 hover:underline dark:text-cyan-200"
               >
-                Все услуги и цены
+                Все услуги
                 <ArrowRight size={16} aria-hidden="true" />
               </Link>
             </div>

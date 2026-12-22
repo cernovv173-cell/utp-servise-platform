@@ -310,6 +310,19 @@ test("only administrators manage the shared catalog and technicians see active p
     },
   ]);
 
+  const publicServices = await fetch(
+    "http://127.0.0.1:" + address.port + "/api/public/services",
+  );
+  assert.equal(publicServices.status, 200);
+  assert.deepEqual((await publicServices.json()).services, [
+    {
+      id: "33333333-3333-4333-8333-333333333334",
+      name: "Диагностика",
+      deviceTypes: ["COMPUTER", "LAPTOP", "PHONE", "TABLET"],
+      serviceCategory: null,
+    },
+  ]);
+
   const createItem = await fetch(baseUrl, {
     method: "POST",
     headers: headers(adminToken),
