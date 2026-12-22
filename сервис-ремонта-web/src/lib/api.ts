@@ -49,6 +49,7 @@ export type OrderScope = "personal" | "business";
 export type RepairCatalogType = "SERVICE" | "SPARE_PART" | "PRODUCT";
 export type RepairCatalogServiceCategory = "SOFTWARE";
 export type RepairDeviceType = "COMPUTER" | "LAPTOP" | "MONOBLOCK";
+export type StoredRepairDeviceType = RepairDeviceType | "PHONE" | "TABLET";
 export type RepairEstimate = {
   id: string;
   orderId: string;
@@ -678,10 +679,10 @@ export type ShopOrder = {
   };
 };
 
-export type CustomerServicePrice = Pick<
-  RepairCatalogItem,
-  "id" | "name" | "unitPriceRub" | "deviceTypes"
->;
+export type CustomerServicePrice = Omit<
+  Pick<RepairCatalogItem, "id" | "name" | "unitPriceRub" | "deviceTypes" | "serviceCategory">,
+  "deviceTypes"
+> & { deviceTypes: StoredRepairDeviceType[] };
 
 export type AdminCustomer = {
   id: string;

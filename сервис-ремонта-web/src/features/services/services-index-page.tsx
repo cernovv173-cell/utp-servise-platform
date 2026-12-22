@@ -8,6 +8,8 @@ import { RaccoonIcon } from "@/components/raccoon-icon";
 import { Reveal } from "@/components/reveal";
 
 import { useAuth } from "@/features/auth/auth-context";
+import { ServiceCatalogDirectory } from "@/features/services/service-catalog-directory";
+import type { ServiceCatalogFilter } from "@/features/services/service-catalog-model";
 import { servicePages } from "@/features/services/service-pages-content";
 import { ServiceRequestButton } from "@/features/services/service-request-button";
 
@@ -16,7 +18,17 @@ import { getCompany } from "@/lib/api";
 const primaryButton =
   "inline-flex min-h-12 items-center gap-2 rounded-xl bg-blue-600 px-5 font-semibold text-white shadow-sm transition hover:bg-blue-700";
 
-export const ServicesIndexPage = () => {
+export const ServicesIndexPage = ({
+  filter,
+  searchTerm,
+  onFilterChange,
+  onSearchChange,
+}: {
+  filter: ServiceCatalogFilter;
+  searchTerm: string;
+  onFilterChange: (filter: ServiceCatalogFilter) => void;
+  onSearchChange: (searchTerm: string) => void;
+}) => {
   const { ready, user } = useAuth();
   const companyQuery = useQuery({
     queryKey: ["public-company"],
@@ -141,6 +153,13 @@ export const ServicesIndexPage = () => {
           </Reveal>
         </div>
       </section>
+
+      <ServiceCatalogDirectory
+        filter={filter}
+        searchTerm={searchTerm}
+        onFilterChange={onFilterChange}
+        onSearchChange={onSearchChange}
+      />
 
       <section className="border-y border-slate-200/70 bg-white/45 dark:border-[#26365f]/70 dark:bg-[#080e20]/30">
         <div className="mx-auto max-w-7xl px-4 py-12 md:px-8">

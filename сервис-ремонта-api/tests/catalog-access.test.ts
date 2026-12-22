@@ -59,6 +59,7 @@ test("only administrators manage the shared catalog and technicians see active p
       name: "Диагностика",
       unitPriceRub: 1800,
       deviceTypes: ["COMPUTER", "LAPTOP", "PHONE", "TABLET"],
+      serviceCategory: null,
       stockQuantity: null,
       active: true,
       createdById: "admin-1",
@@ -114,7 +115,13 @@ test("only administrators manage the shared catalog and technicians see active p
           active?: boolean;
           type?: string | { in: string[] };
         };
-        select?: { id?: boolean; name?: boolean; unitPriceRub?: boolean };
+        select?: {
+          id?: boolean;
+          name?: boolean;
+          unitPriceRub?: boolean;
+          deviceTypes?: boolean;
+          serviceCategory?: boolean;
+        };
       }) => {
         const matches = items.filter(
           (item) =>
@@ -125,10 +132,16 @@ test("only administrators manage the shared catalog and technicians see active p
                 : where.type.in.includes(item.type))),
         );
         return select
-          ? matches.map(({ id, name, unitPriceRub }) => ({
-              id,
-              name,
-              unitPriceRub,
+          ? matches.map((item) => ({
+              ...(select.id ? { id: item.id } : {}),
+              ...(select.name ? { name: item.name } : {}),
+              ...(select.unitPriceRub
+                ? { unitPriceRub: item.unitPriceRub }
+                : {}),
+              ...(select.deviceTypes ? { deviceTypes: item.deviceTypes } : {}),
+              ...(select.serviceCategory
+                ? { serviceCategory: item.serviceCategory }
+                : {}),
             }))
           : matches;
       },
@@ -273,6 +286,8 @@ test("only administrators manage the shared catalog and technicians see active p
       id: "33333333-3333-4333-8333-333333333334",
       name: "Диагностика",
       unitPriceRub: 1800,
+      deviceTypes: ["COMPUTER", "LAPTOP", "PHONE", "TABLET"],
+      serviceCategory: null,
     },
   ]);
   const technicianPrices = await fetch(
@@ -290,6 +305,8 @@ test("only administrators manage the shared catalog and technicians see active p
       id: "33333333-3333-4333-8333-333333333334",
       name: "Диагностика",
       unitPriceRub: 1800,
+      deviceTypes: ["COMPUTER", "LAPTOP", "PHONE", "TABLET"],
+      serviceCategory: null,
     },
   ]);
 

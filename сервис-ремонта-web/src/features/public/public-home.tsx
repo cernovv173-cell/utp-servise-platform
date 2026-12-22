@@ -8,7 +8,6 @@ import {
   Mail,
   MapPin,
   Phone,
-  ShieldCheck,
   Wrench,
 } from "lucide-react";
 
@@ -25,19 +24,23 @@ import { HomeReviewShowcase } from "@/features/public/home-review-showcase";
 import { HomeWorkStoriesShowcase } from "@/features/public/home-work-stories-showcase";
 import { PageTurn } from "@/features/public/page-turn";
 import { RepairScenes } from "@/features/public/repair-scenes";
+import { pickHomeServicePrices } from "@/features/public/service-price-selection";
 import { ServicePriceTicker } from "@/features/public/service-price-ticker";
 import { TypewriterText } from "@/features/public/typewriter-text";
 import { VkCommunityCard } from "@/features/public/vk-community-card";
 import { SeasonalHomeBanner } from "@/features/seasonal/seasonal-home-banner";
 import { getDisplayedSeason, useSeasonalTheme } from "@/features/seasonal/use-seasonal-theme";
+import {
+  formatServicePrice,
+  getServiceDeviceLabels,
+} from "@/features/services/service-catalog-model";
 
-import { getCatalogVisibility, getCompany, getRepairOrderIntake } from "@/lib/api";
-
-const defaultServices = [
-  "Диагностика компьютеров и ноутбуков",
-  "Ремонт компьютеров и ноутбуков",
-  "Настройка, профилактика и замена комплектующих",
-];
+import {
+  getCatalogVisibility,
+  getCompany,
+  getPublicServicePrices,
+  getRepairOrderIntake,
+} from "@/lib/api";
 
 const steps = [
   {
@@ -74,8 +77,13 @@ export const PublicHome = () => {
     queryKey: CUSTOMER_CATALOG_VISIBILITY_QUERY_KEY,
     queryFn: ({ signal }) => getCatalogVisibility(signal),
   });
+  const servicePricesQuery = useQuery({
+    queryKey: ["public-service-prices"],
+    queryFn: ({ signal }) => getPublicServicePrices(signal),
+    staleTime: 60_000,
+  });
   const company = companyQuery.data?.company;
-  const services = (company?.services.length ? company.services : defaultServices).slice(0, 3);
+  const services = pickHomeServicePrices(servicePricesQuery.data?.prices ?? [], 6);
   const servicesVisible = catalogVisibilityQuery.data?.servicesVisible !== false;
   const serviceName = company?.name ?? "ЕНОТ СЕРВИС";
   const activeSeason = getDisplayedSeason(seasonalTheme.data?.activeSeason);
@@ -204,27 +212,66 @@ export const PublicHome = () => {
                 <TypewriterText text="Чем можем помочь" />
               </h2>
               <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
-                Точный состав и стоимость работ согласуем после диагностики.
+                Популярные работы с ценами из прайса. Итоговый состав согласуем после диагностики.
               </p>
             </div>
-            <div className="mt-6 grid gap-3 md:grid-cols-3">
-              {services.map((service, index) => {
-                const Icon = index === 0 ? ShieldCheck : Wrench;
-                return (
-                  <Reveal key={service} delay={index * 0.08} className="h-full">
-                    <article className="h-full rounded-2xl border border-slate-200 bg-white/90 p-5 shadow-sm dark:border-[#405b9c]/40 dark:bg-[#0c142b]/90">
-                      <div className="grid size-10 place-items-center rounded-xl bg-blue-50 text-blue-700 dark:bg-blue-950/70 dark:text-cyan-200">
-                        <Icon size={20} aria-hidden="true" />
-                      </div>
-                      <h3 className="mt-3 font-semibold">{service}</h3>
-                      <p className="mt-2 text-sm leading-6 text-slate-500 dark:text-slate-400">
-                        Стоимость сообщим до начала ремонта.
-                      </p>
-                    </article>
-                  </Reveal>
-                );
-              })}
-            </div>
+            {servicePricesQuery.isLoading ? (
+              <p className="mt-6 text-sm text-slate-500 dark:text-slate-400">
+                Загружаем актуальные цены…
+              </p>
+            ) : servicePricesQuery.isError ? (
+              <div className="mt-6 flex flex-wrap items-center gap-3 text-sm text-rose-700 dark:text-rose-300">
+                <p role="alert">Не удалось загрузить актуальный прайс.</p>
+                <button
+                  type="button"
+                  onClick={() => void servicePricesQuery.refetch()}
+                  className="min-h-10 rounded-lg border border-rose-300 px-3 font-semibold transition hover:bg-rose-50 dark:border-rose-300/30 dark:hover:bg-rose-300/10"
+                >
+                  Повторить
+                </button>
+              </div>
+            ) : services.length === 0 ? (
+              <p className="mt-6 text-sm text-slate-500 dark:text-slate-400">
+                В прайсе пока нет опубликованных услуг.
+              </p>
+            ) : (
+              <ul className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {services.map((service) => (
+                  <li key={service.id}>
+                    <Reveal className="h-full">
+                      <article className="flex h-full flex-col rounded-2xl border border-slate-200 bg-white/90 p-5 shadow-sm dark:border-[#405b9c]/40 dark:bg-[#0c142b]/90">
+                        <div className="flex items-start gap-3">
+                          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-700 dark:bg-blue-950/70 dark:text-cyan-200">
+                            <Wrench size={20} aria-hidden="true" />
+                          </span>
+                          <h3 className="leading-6 font-semibold text-slate-900 dark:text-white">
+                            {service.name}
+                          </h3>
+                        </div>
+                        <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Подходит для">
+                          {getServiceDeviceLabels(service.deviceTypes).map((label) => (
+                            <li
+                              key={label}
+                              className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600 dark:bg-[#17264b] dark:text-slate-300"
+                            >
+                              {label}
+                            </li>
+                          ))}
+                        </ul>
+                        <p className="mt-4 flex items-baseline justify-between gap-3 border-t border-slate-100 pt-3 dark:border-[#26365f]">
+                          <span className="text-xs text-slate-500 dark:text-slate-400">
+                            Работа по прайсу
+                          </span>
+                          <strong className="text-lg font-semibold text-slate-950 tabular-nums dark:text-white">
+                            {formatServicePrice(service.unitPriceRub)}
+                          </strong>
+                        </p>
+                      </article>
+                    </Reveal>
+                  </li>
+                ))}
+              </ul>
+            )}
             <div className="mt-5">
               <Link
                 to="/uslugi"

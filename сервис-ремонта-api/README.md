@@ -196,11 +196,12 @@ parts remain listed in repair estimates and acts for customer transparency. Sett
 ## Public service prices
 
 The guest web landing page reads the active service price list from
-`GET /public/service-prices`. The public response contains only `id`, `name`, and
-`unitPriceRub` for active `SERVICE` catalog entries (up to 100) and never exposes stock,
-spare parts, products, or user data. The site shows these catalog prices as a price guide and
-keeps the final-estimate wording; it does not substitute invented or approximate amounts when
-the list is empty.
+`GET /public/service-prices`. The public response contains only `id`, `name`, `unitPriceRub`,
+`deviceTypes`, and `serviceCategory` for active `SERVICE` catalog entries (up to 100) and never
+exposes stock, spare parts, products, or user data. The website uses these fields to show the
+complete public service directory with search and device/software filters. Prices remain a guide;
+the final estimate is agreed after diagnosis. The site does not substitute invented or approximate
+amounts when the list is empty.
 
 ## Product shop
 

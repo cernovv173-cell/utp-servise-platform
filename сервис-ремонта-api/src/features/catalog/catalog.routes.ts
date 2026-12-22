@@ -139,7 +139,13 @@ export const createCatalogRouter = (
             ? { deviceTypes: { has: requestedDeviceType } }
             : {}),
         },
-        select: { id: true, name: true, unitPriceRub: true, deviceTypes: true },
+        select: {
+          id: true,
+          name: true,
+          unitPriceRub: true,
+          deviceTypes: true,
+          serviceCategory: true,
+        },
         orderBy: { name: "asc" },
       });
       response.json({ prices });
@@ -169,7 +175,13 @@ export const createCatalogRouter = (
             ? { deviceTypes: { has: requestedDeviceType } }
             : {}),
         },
-        select: { id: true, name: true, unitPriceRub: true, deviceTypes: true },
+        select: {
+          id: true,
+          name: true,
+          unitPriceRub: true,
+          deviceTypes: true,
+          serviceCategory: true,
+        },
         orderBy: { name: "asc" },
         take: 100,
       });

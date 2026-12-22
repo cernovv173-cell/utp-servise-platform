@@ -12,6 +12,7 @@ const price = (name: string, unitPriceRub: number): CustomerServicePrice => ({
   name,
   unitPriceRub,
   deviceTypes: ["COMPUTER"],
+  serviceCategory: null,
 });
 
 describe("home service price selection", () => {
