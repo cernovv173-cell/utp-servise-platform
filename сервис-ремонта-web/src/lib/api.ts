@@ -2643,7 +2643,7 @@ export const downloadAdminWebUchetApk = async (token: string): Promise<Blob> => 
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!response.ok) {
-    throw new Error(`Не удалось скачать APK ВебУчёта (${response.status}).`);
+    throw new Error(`Не удалось скачать APK приложения «Жизнь самурая» (${response.status}).`);
   }
   return response.blob();
 };
@@ -2684,7 +2684,7 @@ export const downloadAdminWebUchetBackup = async (
     { headers: { Authorization: `Bearer ${token}` } },
   );
   if (!response.ok) {
-    throw new Error(`Не удалось скачать резервную копию ВебУчёта (${response.status}).`);
+    throw new Error(`Не удалось скачать резервную копию «Жизни самурая» (${response.status}).`);
   }
   return response.blob();
 };

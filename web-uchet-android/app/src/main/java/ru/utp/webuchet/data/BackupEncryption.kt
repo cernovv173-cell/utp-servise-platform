@@ -88,12 +88,12 @@ internal object BackupEncryption {
 
         val headerBuffer = ByteBuffer.wrap(header).order(ByteOrder.BIG_ENDIAN)
         val magic = ByteArray(MAGIC.size).also { headerBuffer.get(it) }
-        require(magic.contentEquals(MAGIC)) { "Это не зашифрованная копия ВебУчёта." }
+        require(magic.contentEquals(MAGIC)) { "Это не зашифрованная копия приложения «Жизнь самурая»." }
         val version = headerBuffer.get().toInt() and 0xff
         val kdf = headerBuffer.get().toInt() and 0xff
         val iterations = headerBuffer.int
         require(version == VERSION && kdf == KDF_PBKDF2_HMAC_SHA256 && iterations == PBKDF2_ITERATIONS) {
-            "Эта версия зашифрованной копии не поддерживается. Обновите приложение ВебУчёт."
+            "Эта версия зашифрованной копии не поддерживается. Обновите приложение «Жизнь самурая»."
         }
         val salt = ByteArray(SALT_BYTES).also { headerBuffer.get(it) }
         val iv = ByteArray(IV_BYTES).also { headerBuffer.get(it) }

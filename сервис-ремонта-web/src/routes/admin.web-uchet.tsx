@@ -16,7 +16,7 @@ const AdminWebUchetPage = () => {
     <AppShell active="/admin">
       <PageTitle
         eyebrow="ЛИЧНЫЙ ИНСТРУМЕНТ"
-        title="ВебУчёт — приложение и копии"
+        title="Жизнь самурая — приложение и копии"
         description="Закрытый раздел для установочного файла и ручных зашифрованных резервных копий."
         action={<AdminBackLink />}
       />

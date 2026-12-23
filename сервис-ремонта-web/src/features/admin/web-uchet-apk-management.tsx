@@ -50,13 +50,15 @@ export const WebUchetApkManagement = () => {
       toast.success(
         result.cleanupPending
           ? "APK загружен, но старую копию пока не удалось удалить. Повторите очистку."
-          : `«ВебУчёт» загружен: версия ${result.apk.versionName}, сборка ${result.apk.versionCode}.`,
+          : `«Жизнь самурая» загружено: версия ${result.apk.versionName}, сборка ${result.apk.versionCode}.`,
       );
       await refresh();
     },
     onError: (failure) => {
       const message =
-        failure instanceof Error ? failure.message : "Не удалось загрузить APK ВебУчёта.";
+        failure instanceof Error
+          ? failure.message
+          : "Не удалось загрузить APK приложения «Жизнь самурая».";
       setError(message);
       toast.error(message);
     },
@@ -68,7 +70,7 @@ export const WebUchetApkManagement = () => {
       const objectUrl = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = objectUrl;
-      anchor.download = "VebUchet.apk";
+      anchor.download = "ZhiznSamuraya.apk";
       anchor.click();
       window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1_000);
     },
@@ -87,7 +89,7 @@ export const WebUchetApkManagement = () => {
       );
       await refresh();
     },
-    onError: () => toast.error("Не удалось отключить APK ВебУчёта."),
+    onError: () => toast.error("Не удалось отключить APK приложения «Жизнь самурая»."),
   });
 
   const cleanup = useMutation({
@@ -135,7 +137,7 @@ export const WebUchetApkManagement = () => {
   return (
     <div className="space-y-4">
       <SectionCard>
-        <h2 className="font-semibold">Отдельное Android-приложение «ВебУчёт»</h2>
+        <h2 className="font-semibold">Отдельное Android-приложение «Жизнь самурая»</h2>
         <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600 dark:text-slate-300">
           В этой части хранится только установочный APK: данные клиентов и оплат в него не входят,
           приложение не синхронизирует их автоматически. Ручные зашифрованные резервные копии

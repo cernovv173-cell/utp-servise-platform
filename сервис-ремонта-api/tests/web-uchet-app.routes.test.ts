@@ -28,7 +28,7 @@ const encryptedBackup = (marker: number) => {
   return bytes;
 };
 
-test("ВебУчёт APK is private, uses its own package, and is restricted to full administrators", async (t) => {
+test("Жизнь самурая APK is private, uses its own package, and is restricted to full administrators", async (t) => {
   const tokens = {
     admin: "A".repeat(48),
     assistant: "S".repeat(48),
@@ -244,7 +244,7 @@ test("ВебУчёт APK is private, uses its own package, and is restricted to 
   );
   assert.equal(
     protectedDownload.headers.get("content-disposition"),
-    'attachment; filename="VebUchet.apk"',
+    'attachment; filename="ZhiznSamuraya.apk"',
   );
   assert.deepEqual(
     Buffer.from(await protectedDownload.arrayBuffer()),
@@ -346,7 +346,7 @@ test("ВебУчёт APK is private, uses its own package, and is restricted to 
   );
   assert.equal(
     backupDownload.headers.get("content-disposition"),
-    'attachment; filename="VebUchet-backup.wubak"',
+    'attachment; filename="ZhiznSamuraya-backup.wubak"',
   );
   assert.deepEqual(
     Buffer.from(await backupDownload.arrayBuffer()),

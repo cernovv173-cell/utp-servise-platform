@@ -38,8 +38,8 @@ const BACKUP_PBKDF2_ITERATIONS = 600_000;
 const MAX_STORED_BACKUPS = 5;
 const SETTING_KEY = "web_uchet_android_apk";
 const BACKUPS_SETTING_KEY = "web_uchet_encrypted_backups";
-const FILE_NAME = "VebUchet.apk";
-const BACKUP_FILE_NAME = "VebUchet-backup.wubak";
+const FILE_NAME = "ZhiznSamuraya.apk";
+const BACKUP_FILE_NAME = "ZhiznSamuraya-backup.wubak";
 
 const activeRecordSchema = z
   .object({
@@ -164,7 +164,7 @@ const findRecord = async (
     throw new HttpError(
       500,
       "WEB_UCHET_APK_SETTINGS_INVALID",
-      "Не удалось прочитать состояние APK ВебУчёта.",
+      "Не удалось прочитать состояние APK приложения «Жизнь самурая».",
     );
   }
   return parsed.data;
@@ -193,7 +193,7 @@ const findBackupsRecord = async (
     throw new HttpError(
       500,
       "WEB_UCHET_BACKUPS_SETTINGS_INVALID",
-      "Не удалось прочитать список резервных копий ВебУчёта.",
+      "Не удалось прочитать список резервных копий приложения «Жизнь самурая».",
     );
   }
   return parsed.data;
@@ -251,7 +251,7 @@ const readEncryptedBackupUpload = (request: express.Request): Buffer => {
     throw new HttpError(
       400,
       "INVALID_WEB_UCHET_BACKUP",
-      "Выберите зашифрованный файл резервной копии ВебУчёта.",
+      "Выберите зашифрованный файл резервной копии приложения «Жизнь самурая».",
     );
   }
   const bytes = Buffer.isBuffer(request.body) ? request.body : Buffer.alloc(0);
@@ -265,7 +265,7 @@ const readEncryptedBackupUpload = (request: express.Request): Buffer => {
     throw new HttpError(
       400,
       "INVALID_WEB_UCHET_BACKUP",
-      "Файл не похож на поддерживаемую зашифрованную копию ВебУчёта.",
+      "Файл не похож на поддерживаемую зашифрованную копию приложения «Жизнь самурая».",
     );
   }
   if (bytes.length > WEB_UCHET_MAX_BACKUP_BYTES) {
@@ -330,7 +330,7 @@ const readUpload = (request: express.Request): Buffer => {
     request.header("content-type")?.split(";", 1)[0]?.trim().toLowerCase() !==
     WEB_UCHET_APK_CONTENT_TYPE
   ) {
-    throw new HttpError(400, "INVALID_APK", "Выберите APK-файл ВебУчёта.");
+    throw new HttpError(400, "INVALID_APK", "Выберите APK-файл приложения «Жизнь самурая».");
   }
   const bytes = Buffer.isBuffer(request.body) ? request.body : Buffer.alloc(0);
   if (
@@ -384,7 +384,7 @@ export const createWebUchetApkRouter = (
         throw new HttpError(
           404,
           "WEB_UCHET_APK_NOT_FOUND",
-          "APK ВебУчёта ещё не загружен.",
+          "APK приложения «Жизнь самурая» ещё не загружен.",
         );
       }
       const file = await apkStorage.download(record.objectId);
@@ -392,7 +392,7 @@ export const createWebUchetApkRouter = (
         throw new HttpError(
           502,
           "WEB_UCHET_APK_DOWNLOAD_FAILED",
-          "Не удалось скачать APK ВебУчёта.",
+          "Не удалось скачать APK приложения «Жизнь самурая».",
         );
       }
       response.status(200);
@@ -423,7 +423,7 @@ export const createWebUchetApkRouter = (
         throw new HttpError(
           400,
           "WRONG_APK_PACKAGE",
-          "Этот файл не является приложением «ВебУчёт».",
+          "Этот файл не является приложением «Жизнь самурая».",
         );
       }
       if (

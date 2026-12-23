@@ -87,7 +87,7 @@ export const uploadProjectEncryptedBackup = async (
     throw new HttpError(
       502,
       "WEB_UCHET_BACKUP_STORAGE_ERROR",
-      "Не удалось сохранить резервную копию ВебУчёта.",
+      "Не удалось сохранить резервную копию приложения «Жизнь самурая».",
     );
   }
   const result = (await response.json().catch(() => null)) as {
@@ -97,7 +97,7 @@ export const uploadProjectEncryptedBackup = async (
     throw new HttpError(
       502,
       "WEB_UCHET_BACKUP_STORAGE_ERROR",
-      "Хранилище не подтвердило сохранение резервной копии ВебУчёта.",
+      "Хранилище не подтвердило сохранение резервной копии приложения «Жизнь самурая».",
     );
   }
   return result.objectId;

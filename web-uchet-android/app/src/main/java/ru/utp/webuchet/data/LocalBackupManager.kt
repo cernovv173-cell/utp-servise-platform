@@ -80,7 +80,7 @@ class LocalBackupManager(private val context: Context) {
         }
         if (!BackupEncryption.hasEncryptedHeader(prefix.copyOf(prefixLength))) {
             combinedInput.close()
-            throw IllegalArgumentException("Выберите резервную копию ВебУчёта в формате ZIP или .wubak.")
+            throw IllegalArgumentException("Выберите резервную копию приложения «Жизнь самурая» в формате ZIP или .wubak.")
         }
         val backupPassphrase = passphrase?.takeIf(String::isNotEmpty)
             ?: run {
@@ -185,7 +185,7 @@ class LocalBackupManager(private val context: Context) {
                 }
             }
         }
-        val json = manifest ?: throw IllegalArgumentException("Не найдена резервная копия ВебУчёта.")
+        val json = manifest ?: throw IllegalArgumentException("Не найдена резервная копия приложения «Жизнь самурая».")
         val snapshot = parseSnapshot(String(json, Charsets.UTF_8), receipts.keys)
         return snapshot to receipts
     }
@@ -277,7 +277,7 @@ class LocalBackupManager(private val context: Context) {
         val root = JSONObject(jsonText)
         val version = root.optInt("version")
         require(root.optString("format") == FORMAT_NAME && version in 1..FORMAT_VERSION) {
-            "Этот архив создан другой версией ВебУчёта или повреждён."
+            "Этот архив создан другой версией приложения «Жизнь самурая» или повреждён."
         }
         val clients = root.getJSONArray("clients").toObjectList { item ->
             ClientRecord(

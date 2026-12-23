@@ -36,7 +36,7 @@ const adminTools: Array<{
   },
   {
     to: "/admin/web-uchet",
-    title: "ВебУчёт",
+    title: "Жизнь самурая",
     description: "Личный офлайн-учёт и зашифрованные резервные копии",
     icon: Calculator,
     fullAdminOnly: true,

@@ -28,7 +28,7 @@ const saveBlob = (blob: Blob) => {
   const objectUrl = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = objectUrl;
-  anchor.download = "VebUchet-backup.wubak";
+  anchor.download = "ZhiznSamuraya-backup.wubak";
   anchor.click();
   window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1_000);
 };
@@ -66,7 +66,9 @@ export const WebUchetBackupManagement = () => {
     },
     onError: (failure) => {
       const message =
-        failure instanceof Error ? failure.message : "Не удалось загрузить копию ВебУчёта.";
+        failure instanceof Error
+          ? failure.message
+          : "Не удалось загрузить резервную копию «Жизни самурая».";
       setError(message);
       toast.error(message);
     },
@@ -164,7 +166,7 @@ export const WebUchetBackupManagement = () => {
             <span className="text-xs font-normal text-slate-500">
               {file
                 ? `Выбран файл: ${file.name} · ${formatBytes(file.size)}.`
-                : "Загрузите только файл .wubak, созданный приложением ВебУчёт."}
+                : "Загрузите только файл .wubak, созданный приложением «Жизнь самурая»."}
             </span>
           </label>
           <button

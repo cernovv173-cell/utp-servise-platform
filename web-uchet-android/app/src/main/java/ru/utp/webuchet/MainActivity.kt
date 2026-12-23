@@ -12,6 +12,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -57,8 +58,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -553,7 +557,7 @@ private fun WebUchetApp(database: LocalDatabase, backupManager: LocalBackupManag
                         exportPassphrase == confirmExportPassphrase,
                     onClick = {
                         showExportPassphraseDialog = false
-                        exportPicker.launch("VebUchet-backup.wubak")
+                        exportPicker.launch("ZhiznSamuraya-backup.wubak")
                     },
                 ) { Text("Выбрать место") }
             },
@@ -615,13 +619,14 @@ private fun WebUchetApp(database: LocalDatabase, backupManager: LocalBackupManag
 @Composable
 private fun AppHeader() {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Surface(shape = RoundedCornerShape(14.dp), color = PaleTeal, modifier = Modifier.size(44.dp)) {
-            androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
-                Text("▣", color = Teal, fontWeight = FontWeight.Bold)
-            }
-        }
+        Image(
+            painter = painterResource(R.drawable.ic_launcher),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)),
+        )
         Column {
-            Text("ВебУчёт", style = MaterialTheme.typography.titleLarge, color = Ink, fontWeight = FontWeight.Bold)
+            Text("Жизнь самурая", style = MaterialTheme.typography.titleLarge, color = Ink, fontWeight = FontWeight.Bold)
             Text("проекты · оплаты", style = MaterialTheme.typography.bodySmall, color = Muted)
         }
     }

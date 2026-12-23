@@ -131,7 +131,7 @@ object ProjectReminders {
         val details = listOf(clientName, message).filter(String::isNotBlank).joinToString(" · ")
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(projectTitle.ifBlank { "ВебУчёт: напоминание" })
+            .setContentTitle(projectTitle.ifBlank { "Жизнь самурая: напоминание" })
             .setContentText(details)
             .setStyle(NotificationCompat.BigTextStyle().bigText(details))
             .setContentIntent(openApp)
