@@ -465,6 +465,6 @@ second). Photos are optional. The public offer card shows only configured places
 requires at least one participant: with fewer participants than places, the top places are drawn
 among them and the rest stay unawarded. Promotions do not have prize places.
 
-## ВебУчёт — private Android installer
+## ВебУчёт — private Android app and backups
 
-Full administrators can open `/admin/web-uchet` to upload, download, replace, or remove the separate `ВебУчёт` APK. The web/API stores only the installer; the app's client list, project totals, payments, and PDF receipts remain on the phone and are not synchronized to the website. The server accepts only package `ru.utp.webuchet` and a version code newer than the current APK. Build instructions and local-storage details live in [`../web-uchet-android/README.md`](../web-uchet-android/README.md).
+Full administrators can open `/admin/web-uchet` to upload, download, replace, or remove the separate `ВебУчёт` APK. The same page can hold manually uploaded encrypted `.wubak` backups, retaining the latest five. The Android app remains offline and does not synchronize automatically: the user creates a password-protected file on the phone, then uploads or downloads it through this admin page. The website stores only ciphertext and limited metadata (size, date, SHA-256); the passphrase and decrypted client, project, payment, and receipt data never reach the web/API. Build instructions and the exact backup format are documented in [`../web-uchet-android/README.md`](../web-uchet-android/README.md).

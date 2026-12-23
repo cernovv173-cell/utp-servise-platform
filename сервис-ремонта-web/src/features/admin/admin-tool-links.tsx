@@ -37,7 +37,7 @@ const adminTools: Array<{
   {
     to: "/admin/web-uchet",
     title: "ВебУчёт",
-    description: "Локальный учёт проектов и оплат — APK только для полного администратора",
+    description: "Личный офлайн-учёт и зашифрованные резервные копии",
     icon: Calculator,
     fullAdminOnly: true,
   },

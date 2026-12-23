@@ -58,12 +58,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import ru.utp.webuchet.data.BackupEncryption
 import ru.utp.webuchet.data.LocalBackupManager
 import ru.utp.webuchet.data.LocalDatabase
 import ru.utp.webuchet.data.PaymentKind
@@ -136,6 +138,10 @@ private fun WebUchetApp(database: LocalDatabase, backupManager: LocalBackupManag
     var showPaymentForm by remember { mutableStateOf(false) }
     var deletePaymentId by remember { mutableStateOf<String?>(null) }
     var restoreUri by remember { mutableStateOf<Uri?>(null) }
+    var restorePassphrase by remember { mutableStateOf("") }
+    var showExportPassphraseDialog by remember { mutableStateOf(false) }
+    var exportPassphrase by remember { mutableStateOf("") }
+    var confirmExportPassphrase by remember { mutableStateOf("") }
     var selectedReceiptUri by remember { mutableStateOf<Uri?>(null) }
 
     suspend fun reload() {
@@ -172,16 +178,27 @@ private fun WebUchetApp(database: LocalDatabase, backupManager: LocalBackupManag
     val pdfPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         selectedReceiptUri = uri
     }
-    val exportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
-        if (uri != null) scope.launch {
-            val result = withContext(Dispatchers.IO) {
-                runCatching { backupManager.exportTo(uri, database) }
+    val exportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        if (uri != null) {
+            val selectedPassphrase = exportPassphrase
+            scope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    runCatching { backupManager.exportEncryptedTo(uri, database, selectedPassphrase) }
+                }
+                exportPassphrase = ""
+                confirmExportPassphrase = ""
+                snackbar.showSnackbar(result.fold({ "Зашифрованная копия сохранена в выбранную папку." }, { "Не удалось сохранить копию: ${it.message ?: "ошибка файла"}" }))
             }
-            snackbar.showSnackbar(result.fold({ "Резервная копия сохранена в выбранную папку телефона." }, { "Не удалось сохранить копию: ${it.message ?: "ошибка файла"}" }))
+        } else {
+            exportPassphrase = ""
+            confirmExportPassphrase = ""
         }
     }
     val importPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) restoreUri = uri
+        if (uri != null) {
+            restorePassphrase = ""
+            restoreUri = uri
+        }
     }
 
     val selectedProject = projects.firstOrNull { it.id == selectedProjectId }
@@ -251,8 +268,8 @@ private fun WebUchetApp(database: LocalDatabase, backupManager: LocalBackupManag
                     onAddProject = { showProjectForm = true },
                 )
                 else -> BackupScreen(
-                    onCreateBackup = { exportPicker.launch("VebUchet-backup.zip") },
-                    onRestoreBackup = { importPicker.launch(arrayOf("application/zip", "application/octet-stream")) },
+                    onCreateBackup = { showExportPassphraseDialog = true },
+                    onRestoreBackup = { importPicker.launch(arrayOf("application/octet-stream", "application/zip")) },
                 )
             }
             Spacer(Modifier.height(8.dp))
@@ -348,17 +365,88 @@ private fun WebUchetApp(database: LocalDatabase, backupManager: LocalBackupManag
         )
     }
 
+    if (showExportPassphraseDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                showExportPassphraseDialog = false
+                exportPassphrase = ""
+                confirmExportPassphrase = ""
+            },
+            title = { Text("Защитить резервную копию") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Придумайте длинную парольную фразу и сохраните её отдельно. Без неё восстановить файл будет невозможно.")
+                    OutlinedTextField(
+                        value = exportPassphrase,
+                        onValueChange = { exportPassphrase = it },
+                        label = { Text("Парольная фраза") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    )
+                    OutlinedTextField(
+                        value = confirmExportPassphrase,
+                        onValueChange = { confirmExportPassphrase = it },
+                        label = { Text("Повторите фразу") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    )
+                    Text(
+                        "Минимум ${BackupEncryption.MIN_PASSPHRASE_LENGTH} символов. Приложение работает офлайн: эта фраза никуда не отправляется.",
+                        color = Muted,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = exportPassphrase.length >= BackupEncryption.MIN_PASSPHRASE_LENGTH &&
+                        exportPassphrase == confirmExportPassphrase,
+                    onClick = {
+                        showExportPassphraseDialog = false
+                        exportPicker.launch("VebUchet-backup.wubak")
+                    },
+                ) { Text("Выбрать место") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showExportPassphraseDialog = false
+                    exportPassphrase = ""
+                    confirmExportPassphrase = ""
+                }) { Text("Отмена") }
+            },
+        )
+    }
+
     if (restoreUri != null) {
         AlertDialog(
-            onDismissRequest = { restoreUri = null },
+            onDismissRequest = { restoreUri = null; restorePassphrase = "" },
             title = { Text("Заменить текущие данные?") },
-            text = { Text("Восстановление полностью заменит текущие проекты, оплаты и чеки данными из архива. Сначала создайте резервную копию текущих записей, если хотите сохранить их.") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Восстановление полностью заменит текущие проекты, оплаты и чеки. Сначала сохраните отдельную копию текущих записей, если хотите их оставить.")
+                    OutlinedTextField(
+                        value = restorePassphrase,
+                        onValueChange = { restorePassphrase = it },
+                        label = { Text("Парольная фраза для .wubak") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    )
+                    Text("Для старого ZIP-архива оставьте поле пустым. Для новой зашифрованной копии пароль обязателен.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                }
+            },
             confirmButton = {
                 TextButton(onClick = {
                     val uri = restoreUri ?: return@TextButton
+                    val selectedPassphrase = restorePassphrase
                     restoreUri = null
+                    restorePassphrase = ""
                     scope.launch {
-                        val result = withContext(Dispatchers.IO) { runCatching { backupManager.restoreFrom(uri, database) } }
+                        val result = withContext(Dispatchers.IO) {
+                            runCatching { backupManager.restoreFrom(uri, database, selectedPassphrase) }
+                        }
                         result.fold(
                             { reload(); snackbar.showSnackbar("Данные восстановлены на этом телефоне.") },
                             { snackbar.showSnackbar("Не удалось восстановить архив: ${it.message ?: "файл повреждён"}") },
@@ -366,7 +454,7 @@ private fun WebUchetApp(database: LocalDatabase, backupManager: LocalBackupManag
                     }
                 }) { Text("Заменить данные") }
             },
-            dismissButton = { TextButton(onClick = { restoreUri = null }) { Text("Отмена") } },
+            dismissButton = { TextButton(onClick = { restoreUri = null; restorePassphrase = "" }) { Text("Отмена") } },
         )
     }
 }
@@ -571,22 +659,26 @@ private fun BackupScreen(onCreateBackup: () -> Unit, onRestoreBackup: () -> Unit
     Text("Резервная копия", style = MaterialTheme.typography.headlineSmall, color = Ink, fontWeight = FontWeight.Bold)
     Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(20.dp)) {
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Ваши данные остаются на телефоне", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text("Приложение остаётся офлайн", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text(
-                "После изменений приложение обновляет внутреннюю копию. Для защиты при поломке или замене телефона сохраните ZIP-архив во внутреннюю память телефона, например в «Загрузки». В системном окне не выбирайте облачное хранилище, если копия должна остаться только на устройстве. В архив входят клиенты, проекты, оплаты и PDF-чеки.",
+                "После изменений приложение обновляет внутреннюю копию на телефоне. Чтобы защититься от потери или поломки устройства, создайте переносимый зашифрованный файл .wubak. Его можно сохранить на телефон или вручную загрузить в закрытый раздел сайта для полного администратора.",
                 color = Muted,
                 style = MaterialTheme.typography.bodyMedium,
             )
-            Text("Приложение не имеет разрешения на интернет и не отправляет рабочие данные на сайт.", color = Teal, style = MaterialTheme.typography.bodySmall)
+            Text(
+                "Рабочие данные автоматически никуда не отправляются. Для копии задаётся парольная фраза; сайт хранит только зашифрованный файл. Не теряйте фразу: без неё восстановление невозможно.",
+                color = Teal,
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
     }
     Button(onClick = onCreateBackup, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
-        Text("Сохранить архив на телефон")
+        Text("Создать зашифрованную копию")
     }
     OutlinedButton(onClick = onRestoreBackup, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
-        Text("Восстановить из ZIP")
+        Text("Восстановить копию")
     }
-    Text("При восстановлении выбранный архив заменит текущие записи. Перед этим лучше сохранить отдельную копию.", color = Muted, style = MaterialTheme.typography.bodySmall)
+    Text("Восстановление заменит текущие записи. Сначала сохраните отдельную копию, если хотите оставить их.", color = Muted, style = MaterialTheme.typography.bodySmall)
 }
 
 @Composable

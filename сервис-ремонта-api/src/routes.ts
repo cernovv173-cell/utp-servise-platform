@@ -218,6 +218,7 @@ export const createApiRouter = ({
         request.path.startsWith("/admin/loyalty") ||
         request.path.startsWith("/admin/android-app") ||
         request.path.startsWith("/admin/web-uchet-app") ||
+        request.path.startsWith("/admin/web-uchet-backups") ||
         request.path.startsWith("/android-app") ||
         request.path.startsWith("/seasonal-theme") ||
         request.path.startsWith("/shop") ||

@@ -1,5 +1,5 @@
 import express, { type RequestHandler, Router } from "express";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { z } from "zod";
@@ -20,14 +20,26 @@ import {
   deleteProjectApk,
   downloadProjectApk,
   uploadProjectApk,
+  uploadProjectEncryptedBackup,
 } from "./android-app.storage.js";
 
 export const WEB_UCHET_APK_CONTENT_TYPE =
   "application/vnd.android.package-archive";
 export const WEB_UCHET_MAX_APK_BYTES = 100 * 1024 * 1024;
 export const WEB_UCHET_PACKAGE_NAME = "ru.utp.webuchet";
+export const WEB_UCHET_BACKUP_CONTENT_TYPE = "application/vnd.webuchet.backup";
+export const WEB_UCHET_MAX_BACKUP_BYTES = 110 * 1024 * 1024;
+const BACKUP_HEADER_BYTES = 38;
+const BACKUP_GCM_TAG_BYTES = 16;
+const BACKUP_MAGIC = Buffer.from("WUBK", "ascii");
+const BACKUP_VERSION = 1;
+const BACKUP_KDF_ID_PBKDF2_SHA256 = 1;
+const BACKUP_PBKDF2_ITERATIONS = 600_000;
+const MAX_STORED_BACKUPS = 5;
 const SETTING_KEY = "web_uchet_android_apk";
+const BACKUPS_SETTING_KEY = "web_uchet_encrypted_backups";
 const FILE_NAME = "VebUchet.apk";
+const BACKUP_FILE_NAME = "VebUchet-backup.wubak";
 
 const activeRecordSchema = z
   .object({
@@ -59,6 +71,31 @@ const recordSchema = z.discriminatedUnion("status", [
 type ApkRecord = z.infer<typeof recordSchema>;
 type ActiveApkRecord = z.infer<typeof activeRecordSchema>;
 
+const backupItemSchema = z
+  .object({
+    id: z.string().uuid(),
+    objectId: z.string().trim().min(1).max(255),
+    sizeBytes: z.number().int().positive().max(WEB_UCHET_MAX_BACKUP_BYTES),
+    sha256: z.string().regex(/^[a-f0-9]{64}$/u),
+    createdAt: z.string().datetime(),
+  })
+  .strict();
+const backupsRecordSchema = z
+  .object({
+    backups: z.array(backupItemSchema).max(MAX_STORED_BACKUPS),
+    pendingDeletionObjectIds: z
+      .array(z.string().trim().min(1).max(255))
+      .max(100),
+  })
+  .strict();
+type BackupItem = z.infer<typeof backupItemSchema>;
+type BackupsRecord = z.infer<typeof backupsRecordSchema>;
+
+export type WebUchetEncryptedBackupStorage = {
+  upload: typeof uploadProjectEncryptedBackup;
+  delete: typeof deleteProjectApk;
+  download: typeof downloadProjectApk;
+};
 type WebUchetApkStorage = {
   upload: typeof uploadProjectApk;
   delete: typeof deleteProjectApk;
@@ -71,10 +108,19 @@ const storage: WebUchetApkStorage = {
   delete: deleteProjectApk,
   download: downloadProjectApk,
 };
+const backupStorage: WebUchetEncryptedBackupStorage = {
+  upload: uploadProjectEncryptedBackup,
+  delete: deleteProjectApk,
+  download: downloadProjectApk,
+};
 
 const apkBody: RequestHandler = express.raw({
   type: WEB_UCHET_APK_CONTENT_TYPE,
   limit: WEB_UCHET_MAX_APK_BYTES,
+});
+const encryptedBackupBody: RequestHandler = express.raw({
+  type: WEB_UCHET_BACKUP_CONTENT_TYPE,
+  limit: WEB_UCHET_MAX_BACKUP_BYTES,
 });
 
 const fullAdminOnly: RequestHandler = (_request, response, next) => {
@@ -133,6 +179,103 @@ const saveRecord = async (
     create: { key: SETTING_KEY, value: record as Prisma.InputJsonValue },
     update: { value: record as Prisma.InputJsonValue },
   });
+};
+
+const findBackupsRecord = async (
+  database: DatabaseClient,
+): Promise<BackupsRecord> => {
+  const setting = await database.appSetting.findUnique({
+    where: { key: BACKUPS_SETTING_KEY },
+  });
+  if (!setting) return { backups: [], pendingDeletionObjectIds: [] };
+  const parsed = backupsRecordSchema.safeParse(setting.value);
+  if (!parsed.success) {
+    throw new HttpError(
+      500,
+      "WEB_UCHET_BACKUPS_SETTINGS_INVALID",
+      "Не удалось прочитать список резервных копий ВебУчёта.",
+    );
+  }
+  return parsed.data;
+};
+
+const saveBackupsRecord = async (
+  database: DatabaseClient,
+  record: BackupsRecord,
+): Promise<void> => {
+  await database.appSetting.upsert({
+    where: { key: BACKUPS_SETTING_KEY },
+    create: {
+      key: BACKUPS_SETTING_KEY,
+      value: record as Prisma.InputJsonValue,
+    },
+    update: { value: record as Prisma.InputJsonValue },
+  });
+};
+
+const cleanupBackupObjects = async (
+  database: DatabaseClient,
+  storageClient: WebUchetEncryptedBackupStorage,
+  record: BackupsRecord,
+): Promise<BackupsRecord> => {
+  const failed: string[] = [];
+  for (const objectId of record.pendingDeletionObjectIds) {
+    try {
+      await storageClient.delete(objectId);
+    } catch {
+      failed.push(objectId);
+    }
+  }
+  if (failed.length === record.pendingDeletionObjectIds.length) return record;
+  const updated = { ...record, pendingDeletionObjectIds: failed };
+  await saveBackupsRecord(database, updated);
+  return updated;
+};
+
+const backupInfo = (record: BackupsRecord) => ({
+  backups: record.backups.map(({ id, sizeBytes, sha256, createdAt }) => ({
+    id,
+    sizeBytes,
+    sha256,
+    createdAt,
+  })),
+  pendingDeletionCount: record.pendingDeletionObjectIds.length,
+  retentionLimit: MAX_STORED_BACKUPS,
+});
+
+const readEncryptedBackupUpload = (request: express.Request): Buffer => {
+  if (
+    request.header("content-type")?.split(";", 1)[0]?.trim().toLowerCase() !==
+    WEB_UCHET_BACKUP_CONTENT_TYPE
+  ) {
+    throw new HttpError(
+      400,
+      "INVALID_WEB_UCHET_BACKUP",
+      "Выберите зашифрованный файл резервной копии ВебУчёта.",
+    );
+  }
+  const bytes = Buffer.isBuffer(request.body) ? request.body : Buffer.alloc(0);
+  if (
+    bytes.length < BACKUP_HEADER_BYTES + BACKUP_GCM_TAG_BYTES ||
+    bytes.subarray(0, BACKUP_MAGIC.length).compare(BACKUP_MAGIC) !== 0 ||
+    bytes[4] !== BACKUP_VERSION ||
+    bytes[5] !== BACKUP_KDF_ID_PBKDF2_SHA256 ||
+    bytes.readUInt32BE(6) !== BACKUP_PBKDF2_ITERATIONS
+  ) {
+    throw new HttpError(
+      400,
+      "INVALID_WEB_UCHET_BACKUP",
+      "Файл не похож на поддерживаемую зашифрованную копию ВебУчёта.",
+    );
+  }
+  if (bytes.length > WEB_UCHET_MAX_BACKUP_BYTES) {
+    throw new HttpError(
+      413,
+      "WEB_UCHET_BACKUP_TOO_LARGE",
+      "Размер резервной копии не должен превышать 110 МБ.",
+    );
+  }
+  return bytes;
 };
 
 const cleanupRetiredObjects = async (
@@ -217,6 +360,7 @@ export const createWebUchetApkRouter = (
   database: DatabaseClient,
   apkStorage: WebUchetApkStorage = storage,
   readApkMetadata: AndroidApkMetadataReader = readAndroidApkMetadata,
+  encryptedBackupStorage: WebUchetEncryptedBackupStorage = backupStorage,
 ): Router => {
   const router = Router();
   const requireAuth = createRequireAuth(database);
@@ -384,6 +528,168 @@ export const createWebUchetApkRouter = (
       );
       response.json({
         apk: recordInfo(cleaned),
+        cleanupPending: cleaned.pendingDeletionObjectIds.length > 0,
+      });
+    },
+  );
+
+  router.get(
+    "/admin/web-uchet-backups",
+    ...requireFullAdmin,
+    async (_request, response) => {
+      response.setHeader("Cache-Control", "private, no-store");
+      response.json({ backups: backupInfo(await findBackupsRecord(database)) });
+    },
+  );
+
+  router.post(
+    "/admin/web-uchet-backups",
+    ...requireFullAdmin,
+    encryptedBackupBody,
+    async (request, response) => {
+      response.setHeader("Cache-Control", "private, no-store");
+      const bytes = readEncryptedBackupUpload(request);
+      const previous = await findBackupsRecord(database);
+      const objectId = await encryptedBackupStorage.upload(bytes);
+      const item: BackupItem = {
+        id: randomUUID(),
+        objectId,
+        sizeBytes: bytes.length,
+        sha256: createHash("sha256").update(bytes).digest("hex"),
+        createdAt: new Date().toISOString(),
+      };
+      const combinedBackups = [item, ...previous.backups];
+      const retired = combinedBackups.slice(MAX_STORED_BACKUPS);
+      const nextRecord: BackupsRecord = {
+        backups: combinedBackups.slice(0, MAX_STORED_BACKUPS),
+        pendingDeletionObjectIds: [
+          ...new Set([
+            ...previous.pendingDeletionObjectIds,
+            ...retired.map((backup) => backup.objectId),
+          ]),
+        ],
+      };
+      try {
+        await saveBackupsRecord(database, nextRecord);
+      } catch (failure) {
+        await encryptedBackupStorage.delete(objectId).catch(() => undefined);
+        throw failure;
+      }
+      const cleaned = await cleanupBackupObjects(
+        database,
+        encryptedBackupStorage,
+        nextRecord,
+      );
+      response.json({
+        backups: backupInfo(cleaned),
+        cleanupPending: cleaned.pendingDeletionObjectIds.length > 0,
+      });
+    },
+  );
+
+  router.get(
+    "/admin/web-uchet-backups/:backupId/download",
+    ...requireFullAdmin,
+    async (request, response) => {
+      response.setHeader("Cache-Control", "private, no-store");
+      const backupId = z.string().uuid().safeParse(request.params.backupId);
+      if (!backupId.success) {
+        throw new HttpError(
+          404,
+          "WEB_UCHET_BACKUP_NOT_FOUND",
+          "Копия не найдена.",
+        );
+      }
+      const record = await findBackupsRecord(database);
+      const backup = record.backups.find((item) => item.id === backupId.data);
+      if (!backup) {
+        throw new HttpError(
+          404,
+          "WEB_UCHET_BACKUP_NOT_FOUND",
+          "Копия не найдена.",
+        );
+      }
+      const file = await encryptedBackupStorage.download(backup.objectId);
+      if (!file.ok || !file.body) {
+        throw new HttpError(
+          502,
+          "WEB_UCHET_BACKUP_DOWNLOAD_FAILED",
+          "Не удалось скачать зашифрованную копию.",
+        );
+      }
+      response.status(200);
+      response.setHeader("Cache-Control", "private, no-store");
+      response.setHeader("Content-Type", WEB_UCHET_BACKUP_CONTENT_TYPE);
+      response.setHeader(
+        "Content-Disposition",
+        `attachment; filename="${BACKUP_FILE_NAME}"`,
+      );
+      response.setHeader("Content-Length", String(backup.sizeBytes));
+      await pipeline(
+        Readable.fromWeb(
+          file.body as import("node:stream/web").ReadableStream<Uint8Array>,
+        ),
+        response,
+      );
+    },
+  );
+
+  router.delete(
+    "/admin/web-uchet-backups/:backupId",
+    ...requireFullAdmin,
+    async (request, response) => {
+      response.setHeader("Cache-Control", "private, no-store");
+      const backupId = z.string().uuid().safeParse(request.params.backupId);
+      if (!backupId.success) {
+        throw new HttpError(
+          404,
+          "WEB_UCHET_BACKUP_NOT_FOUND",
+          "Копия не найдена.",
+        );
+      }
+      const previous = await findBackupsRecord(database);
+      const removed = previous.backups.find(
+        (item) => item.id === backupId.data,
+      );
+      if (!removed) {
+        throw new HttpError(
+          404,
+          "WEB_UCHET_BACKUP_NOT_FOUND",
+          "Копия не найдена.",
+        );
+      }
+      const nextRecord: BackupsRecord = {
+        backups: previous.backups.filter((item) => item.id !== backupId.data),
+        pendingDeletionObjectIds: [
+          ...new Set([...previous.pendingDeletionObjectIds, removed.objectId]),
+        ],
+      };
+      await saveBackupsRecord(database, nextRecord);
+      const cleaned = await cleanupBackupObjects(
+        database,
+        encryptedBackupStorage,
+        nextRecord,
+      );
+      response.json({
+        backups: backupInfo(cleaned),
+        cleanupPending: cleaned.pendingDeletionObjectIds.length > 0,
+      });
+    },
+  );
+
+  router.post(
+    "/admin/web-uchet-backups/cleanup",
+    ...requireFullAdmin,
+    async (_request, response) => {
+      response.setHeader("Cache-Control", "private, no-store");
+      const record = await findBackupsRecord(database);
+      const cleaned = await cleanupBackupObjects(
+        database,
+        encryptedBackupStorage,
+        record,
+      );
+      response.json({
+        backups: backupInfo(cleaned),
         cleanupPending: cleaned.pendingDeletionObjectIds.length > 0,
       });
     },

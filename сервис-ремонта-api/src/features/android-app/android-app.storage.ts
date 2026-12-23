@@ -1,6 +1,7 @@
 import { HttpError } from "../../lib/http/http-error.js";
 
 const APK_CONTENT_TYPE = "application/vnd.android.package-archive";
+const WEB_UCHET_BACKUP_CONTENT_TYPE = "application/vnd.webuchet.backup";
 
 type StorageConfig = {
   readonly apiUrl: string;
@@ -64,6 +65,39 @@ export const uploadProjectApk = async (bytes: Buffer): Promise<string> => {
       502,
       "APK_STORAGE_ERROR",
       "Хранилище не подтвердило сохранение APK.",
+    );
+  }
+  return result.objectId;
+};
+
+export const uploadProjectEncryptedBackup = async (
+  bytes: Buffer,
+): Promise<string> => {
+  const form = new FormData();
+  form.append(
+    "file",
+    new Blob([new Uint8Array(bytes)], { type: WEB_UCHET_BACKUP_CONTENT_TYPE }),
+    "webuchet-backup.wubak",
+  );
+  const response = await storageRequest("/uploads", {
+    method: "POST",
+    body: form,
+  });
+  if (!response.ok) {
+    throw new HttpError(
+      502,
+      "WEB_UCHET_BACKUP_STORAGE_ERROR",
+      "Не удалось сохранить резервную копию ВебУчёта.",
+    );
+  }
+  const result = (await response.json().catch(() => null)) as {
+    readonly objectId?: unknown;
+  } | null;
+  if (typeof result?.objectId !== "string" || result.objectId.length === 0) {
+    throw new HttpError(
+      502,
+      "WEB_UCHET_BACKUP_STORAGE_ERROR",
+      "Хранилище не подтвердило сохранение резервной копии ВебУчёта.",
     );
   }
   return result.objectId;

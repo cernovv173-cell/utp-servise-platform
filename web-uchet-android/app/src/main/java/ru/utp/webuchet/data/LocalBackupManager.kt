@@ -7,11 +7,13 @@ import org.json.JSONObject
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.InputStream
+import java.io.SequenceInputStream
 import java.util.UUID
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
@@ -44,15 +46,61 @@ class LocalBackupManager(private val context: Context) {
         }
     }
 
-    fun exportTo(uri: Uri, database: LocalDatabase) {
-        val output = context.contentResolver.openOutputStream(uri, "w")
-            ?: throw IllegalStateException("Не удалось открыть файл для резервной копии.")
-        output.use { writeArchive(it, database.snapshot()) }
+    fun exportEncryptedTo(uri: Uri, database: LocalDatabase, passphrase: String) {
+        val archive = File.createTempFile("webuchet-export-", ".zip", context.cacheDir)
+        try {
+            FileOutputStream(archive).use { writeArchive(it, database.snapshot()) }
+            val output = context.contentResolver.openOutputStream(uri, "w")
+                ?: throw IllegalStateException("Не удалось открыть файл для резервной копии.")
+            output.use { destination ->
+                FileInputStream(archive).use { source ->
+                    BackupEncryption.encrypt(source, destination, passphrase)
+                }
+            }
+        } finally {
+            archive.delete()
+        }
     }
 
-    fun restoreFrom(uri: Uri, database: LocalDatabase) {
+    fun restoreFrom(uri: Uri, database: LocalDatabase, passphrase: String? = null) {
         val input = context.contentResolver.openInputStream(uri)
             ?: throw IllegalStateException("Не удалось прочитать выбранный архив.")
+        val prefix = ByteArray(4)
+        var prefixLength = 0
+        while (prefixLength < prefix.size) {
+            val count = input.read(prefix, prefixLength, prefix.size - prefixLength)
+            if (count < 0) break
+            if (count == 0) continue
+            prefixLength += count
+        }
+        val combinedInput = SequenceInputStream(ByteArrayInputStream(prefix.copyOf(prefixLength)), input)
+        if (isZipHeader(prefix, prefixLength)) {
+            restoreArchive(combinedInput, database)
+            return
+        }
+        if (!BackupEncryption.hasEncryptedHeader(prefix.copyOf(prefixLength))) {
+            combinedInput.close()
+            throw IllegalArgumentException("Выберите резервную копию ВебУчёта в формате ZIP или .wubak.")
+        }
+        val backupPassphrase = passphrase?.takeIf(String::isNotEmpty)
+            ?: run {
+                combinedInput.close()
+                throw IllegalArgumentException("Введите парольную фразу от зашифрованной копии.")
+            }
+        val archive = File.createTempFile("webuchet-restore-", ".zip", context.cacheDir)
+        try {
+            FileOutputStream(archive).use { destination ->
+                combinedInput.use { source ->
+                    BackupEncryption.decrypt(source, destination, backupPassphrase)
+                }
+            }
+            FileInputStream(archive).use { restoreArchive(it, database) }
+        } finally {
+            archive.delete()
+        }
+    }
+
+    private fun restoreArchive(input: InputStream, database: LocalDatabase) {
         val (snapshot, receiptBytes) = input.use(::readArchive)
         val previousSnapshot = database.snapshot()
         val oldReceiptPaths = previousSnapshot.payments.mapNotNull { it.receiptPath.takeIf(String::isNotBlank) }
@@ -141,6 +189,10 @@ class LocalBackupManager(private val context: Context) {
         val snapshot = parseSnapshot(String(json, Charsets.UTF_8), receipts.keys)
         return snapshot to receipts
     }
+
+    private fun isZipHeader(bytes: ByteArray, length: Int): Boolean =
+        length >= 4 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte() &&
+            bytes[2] == 3.toByte() && bytes[3] == 4.toByte()
 
     private fun resolveReceipt(relativePath: String): File? {
         if (!relativePath.startsWith("receipts/")) return null

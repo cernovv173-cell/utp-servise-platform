@@ -154,6 +154,19 @@ export type WebUchetApkInfo = {
   pendingDeletionCount: number;
 };
 
+export type WebUchetBackupItem = {
+  id: string;
+  sizeBytes: number;
+  sha256: string;
+  createdAt: string;
+};
+
+export type WebUchetBackupsInfo = {
+  backups: WebUchetBackupItem[];
+  pendingDeletionCount: number;
+  retentionLimit: number;
+};
+
 export type ProductAnalyticsMetricCounts = {
   LOGIN: number;
   REGISTRATION: number;
@@ -2631,6 +2644,47 @@ export const downloadAdminWebUchetApk = async (token: string): Promise<Blob> => 
   });
   if (!response.ok) {
     throw new Error(`Не удалось скачать APK ВебУчёта (${response.status}).`);
+  }
+  return response.blob();
+};
+
+export const getAdminWebUchetBackups = (token: string, signal?: AbortSignal) =>
+  apiRequest<{ backups: WebUchetBackupsInfo }>("/admin/web-uchet-backups", token, { signal });
+
+export const uploadAdminWebUchetBackup = (token: string, file: File) =>
+  apiRequest<{
+    backups: WebUchetBackupsInfo;
+    cleanupPending: boolean;
+  }>("/admin/web-uchet-backups", token, {
+    method: "POST",
+    headers: { "Content-Type": "application/vnd.webuchet.backup" },
+    body: file,
+  });
+
+export const deleteAdminWebUchetBackup = (token: string, backupId: string) =>
+  apiRequest<{
+    backups: WebUchetBackupsInfo;
+    cleanupPending: boolean;
+  }>(`/admin/web-uchet-backups/${encodeURIComponent(backupId)}`, token, {
+    method: "DELETE",
+  });
+
+export const cleanupAdminWebUchetBackups = (token: string) =>
+  apiRequest<{
+    backups: WebUchetBackupsInfo;
+    cleanupPending: boolean;
+  }>("/admin/web-uchet-backups/cleanup", token, { method: "POST" });
+
+export const downloadAdminWebUchetBackup = async (
+  token: string,
+  backupId: string,
+): Promise<Blob> => {
+  const response = await localizedFetch(
+    `${apiBase || "/api"}/admin/web-uchet-backups/${encodeURIComponent(backupId)}/download`,
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+  if (!response.ok) {
+    throw new Error(`Не удалось скачать резервную копию ВебУчёта (${response.status}).`);
   }
   return response.blob();
 };
