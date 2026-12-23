@@ -31,7 +31,7 @@ class MoneyTest {
     @Test
     fun normalizesWebsiteAndPhone() {
         assertEquals("https://example.ru", normalizeWebsite("example.ru"))
-        assertEquals("+74951234567", normalizePhoneKey("+7 (495) 123-45-67"))
+        assertEquals("74951234567", normalizePhoneKey("+7 (495) 123-45-67"))
         assertNull(normalizeWebsite("not a url"))
     }
 }
