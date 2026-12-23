@@ -4,6 +4,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import java.util.Calendar
 import java.util.UUID
 
 class LocalDatabase(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME, null, DATABASE_VERSION) {
@@ -30,7 +31,11 @@ class LocalDatabase(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME,
                 title TEXT NOT NULL,
                 total_kopecks INTEGER NOT NULL CHECK(total_kopecks > 0),
                 status TEXT NOT NULL CHECK(status IN ('IN_PROGRESS', 'COMPLETED')),
-                created_at INTEGER NOT NULL
+                created_at INTEGER NOT NULL,
+                deadline_at INTEGER,
+                next_action TEXT NOT NULL DEFAULT '',
+                next_action_at INTEGER,
+                notes TEXT NOT NULL DEFAULT ''
             )""".trimIndent()
         )
         db.execSQL(
@@ -45,23 +50,66 @@ class LocalDatabase(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME,
                 receipt_name TEXT NOT NULL DEFAULT ''
             )""".trimIndent()
         )
+        createProjectExtrasTables(db)
         db.execSQL("CREATE INDEX idx_projects_created ON projects(created_at DESC)")
         db.execSQL("CREATE INDEX idx_payments_project ON payments(project_id, paid_at DESC)")
+        db.execSQL("CREATE INDEX idx_project_expenses_project ON project_expenses(project_id, spent_at DESC)")
+        db.execSQL("CREATE INDEX idx_project_tasks_project ON project_tasks(project_id, completed, created_at DESC)")
+        db.execSQL("CREATE INDEX idx_project_links_project ON project_links(project_id, created_at DESC)")
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Future schema changes belong here as explicit, versioned migrations.
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE projects ADD COLUMN deadline_at INTEGER")
+            db.execSQL("ALTER TABLE projects ADD COLUMN next_action TEXT NOT NULL DEFAULT ''")
+            db.execSQL("ALTER TABLE projects ADD COLUMN next_action_at INTEGER")
+            db.execSQL("ALTER TABLE projects ADD COLUMN notes TEXT NOT NULL DEFAULT ''")
+            createProjectExtrasTables(db)
+            db.execSQL("CREATE INDEX idx_project_expenses_project ON project_expenses(project_id, spent_at DESC)")
+            db.execSQL("CREATE INDEX idx_project_tasks_project ON project_tasks(project_id, completed, created_at DESC)")
+            db.execSQL("CREATE INDEX idx_project_links_project ON project_links(project_id, created_at DESC)")
+        }
+    }
+
+    private fun createProjectExtrasTables(db: SQLiteDatabase) {
+        db.execSQL(
+            """CREATE TABLE project_expenses (
+                id TEXT PRIMARY KEY NOT NULL,
+                project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+                title TEXT NOT NULL,
+                amount_kopecks INTEGER NOT NULL CHECK(amount_kopecks > 0),
+                spent_at INTEGER NOT NULL
+            )""".trimIndent()
+        )
+        db.execSQL(
+            """CREATE TABLE project_tasks (
+                id TEXT PRIMARY KEY NOT NULL,
+                project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+                title TEXT NOT NULL,
+                completed INTEGER NOT NULL DEFAULT 0 CHECK(completed IN (0, 1)),
+                created_at INTEGER NOT NULL
+            )""".trimIndent()
+        )
+        db.execSQL(
+            """CREATE TABLE project_links (
+                id TEXT PRIMARY KEY NOT NULL,
+                project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+                title TEXT NOT NULL,
+                url TEXT NOT NULL,
+                created_at INTEGER NOT NULL
+            )""".trimIndent()
+        )
     }
 
     fun listProjects(): List<WorkProject> {
         val result = mutableListOf<WorkProject>()
         readableDatabase.rawQuery(
             """SELECT p.id, c.id, c.name, c.phone, c.website, p.title, p.total_kopecks,
-                COALESCE(SUM(pay.amount_kopecks), 0), p.status, p.created_at
+                COALESCE((SELECT SUM(pay.amount_kopecks) FROM payments pay WHERE pay.project_id = p.id), 0),
+                COALESCE((SELECT SUM(exp.amount_kopecks) FROM project_expenses exp WHERE exp.project_id = p.id), 0),
+                p.status, p.created_at, p.deadline_at, p.next_action, p.next_action_at, p.notes
             FROM projects p
             JOIN clients c ON c.id = p.client_id
-            LEFT JOIN payments pay ON pay.project_id = p.id
-            GROUP BY p.id
             ORDER BY p.created_at DESC""".trimIndent(),
             null,
         ).use { cursor ->
@@ -75,8 +123,13 @@ class LocalDatabase(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME,
                     title = cursor.getString(5),
                     totalKopecks = cursor.getLong(6),
                     paidKopecks = cursor.getLong(7),
-                    status = WorkStatus.valueOf(cursor.getString(8)),
-                    createdAt = cursor.getLong(9),
+                    expensesKopecks = cursor.getLong(8),
+                    status = WorkStatus.valueOf(cursor.getString(9)),
+                    createdAt = cursor.getLong(10),
+                    deadlineAt = if (cursor.isNull(11)) null else cursor.getLong(11),
+                    nextAction = cursor.getString(12),
+                    nextActionAt = if (cursor.isNull(13)) null else cursor.getLong(13),
+                    notes = cursor.getString(14),
                 )
             }
         }
@@ -176,6 +229,163 @@ class LocalDatabase(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME,
         )
     }
 
+    fun updateProjectPlan(
+        projectId: String,
+        deadlineAt: Long?,
+        nextAction: String,
+        nextActionAt: Long?,
+        notes: String,
+    ) {
+        writableDatabase.update(
+            "projects",
+            ContentValues().apply {
+                if (deadlineAt == null) putNull("deadline_at") else put("deadline_at", deadlineAt)
+                put("next_action", nextAction.trim())
+                if (nextActionAt == null) putNull("next_action_at") else put("next_action_at", nextActionAt)
+                put("notes", notes.trim())
+            },
+            "id = ?",
+            arrayOf(projectId),
+        )
+    }
+
+    fun listProjectExpenses(projectId: String): List<ProjectExpense> {
+        val result = mutableListOf<ProjectExpense>()
+        readableDatabase.query(
+            "project_expenses",
+            arrayOf("id", "project_id", "title", "amount_kopecks", "spent_at"),
+            "project_id = ?",
+            arrayOf(projectId),
+            null,
+            null,
+            "spent_at DESC, rowid DESC",
+        ).use { cursor ->
+            while (cursor.moveToNext()) result += ProjectExpense(
+                cursor.getString(0), cursor.getString(1), cursor.getString(2), cursor.getLong(3), cursor.getLong(4),
+            )
+        }
+        return result
+    }
+
+    fun addProjectExpense(projectId: String, title: String, amountKopecks: Long, spentAt: Long = System.currentTimeMillis()): String {
+        val id = UUID.randomUUID().toString()
+        writableDatabase.insertOrThrow(
+            "project_expenses",
+            null,
+            ContentValues().apply {
+                put("id", id); put("project_id", projectId); put("title", title.trim())
+                put("amount_kopecks", amountKopecks); put("spent_at", spentAt)
+            },
+        )
+        return id
+    }
+
+    fun deleteProjectExpense(expenseId: String) {
+        writableDatabase.delete("project_expenses", "id = ?", arrayOf(expenseId))
+    }
+
+    fun listProjectTasks(projectId: String): List<ProjectTask> {
+        val result = mutableListOf<ProjectTask>()
+        readableDatabase.query(
+            "project_tasks",
+            arrayOf("id", "project_id", "title", "completed", "created_at"),
+            "project_id = ?",
+            arrayOf(projectId),
+            null,
+            null,
+            "completed ASC, created_at DESC, rowid DESC",
+        ).use { cursor ->
+            while (cursor.moveToNext()) result += ProjectTask(
+                cursor.getString(0), cursor.getString(1), cursor.getString(2), cursor.getInt(3) != 0, cursor.getLong(4),
+            )
+        }
+        return result
+    }
+
+    fun addProjectTask(projectId: String, title: String): String {
+        val id = UUID.randomUUID().toString()
+        writableDatabase.insertOrThrow(
+            "project_tasks",
+            null,
+            ContentValues().apply {
+                put("id", id); put("project_id", projectId); put("title", title.trim())
+                put("completed", 0); put("created_at", System.currentTimeMillis())
+            },
+        )
+        return id
+    }
+
+    fun setProjectTaskCompleted(taskId: String, completed: Boolean) {
+        writableDatabase.update(
+            "project_tasks",
+            ContentValues().apply { put("completed", if (completed) 1 else 0) },
+            "id = ?",
+            arrayOf(taskId),
+        )
+    }
+
+    fun deleteProjectTask(taskId: String) {
+        writableDatabase.delete("project_tasks", "id = ?", arrayOf(taskId))
+    }
+
+    fun listProjectLinks(projectId: String): List<ProjectLink> {
+        val result = mutableListOf<ProjectLink>()
+        readableDatabase.query(
+            "project_links",
+            arrayOf("id", "project_id", "title", "url", "created_at"),
+            "project_id = ?",
+            arrayOf(projectId),
+            null,
+            null,
+            "created_at DESC, rowid DESC",
+        ).use { cursor ->
+            while (cursor.moveToNext()) result += ProjectLink(
+                cursor.getString(0), cursor.getString(1), cursor.getString(2), cursor.getString(3), cursor.getLong(4),
+            )
+        }
+        return result
+    }
+
+    fun addProjectLink(projectId: String, title: String, url: String): String {
+        val id = UUID.randomUUID().toString()
+        writableDatabase.insertOrThrow(
+            "project_links",
+            null,
+            ContentValues().apply {
+                put("id", id); put("project_id", projectId); put("title", title.trim())
+                put("url", url.trim()); put("created_at", System.currentTimeMillis())
+            },
+        )
+        return id
+    }
+
+    fun deleteProjectLink(linkId: String) {
+        writableDatabase.delete("project_links", "id = ?", arrayOf(linkId))
+    }
+
+    fun currentMonthCashSummary(): MonthlyCashSummary {
+        val start = Calendar.getInstance().apply {
+            set(Calendar.DAY_OF_MONTH, 1)
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val startMillis = start.timeInMillis
+        start.add(Calendar.MONTH, 1)
+        val endMillis = start.timeInMillis
+        val db = readableDatabase
+        val received = db.rawQuery(
+            "SELECT COALESCE(SUM(amount_kopecks), 0) FROM payments WHERE paid_at >= ? AND paid_at < ?",
+            arrayOf(startMillis.toString(), endMillis.toString()),
+        ).use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else 0L }
+        val expenses = db.rawQuery(
+            "SELECT COALESCE(SUM(amount_kopecks), 0) FROM project_expenses WHERE spent_at >= ? AND spent_at < ?",
+            arrayOf(startMillis.toString(), endMillis.toString()),
+        ).use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else 0L }
+        return MonthlyCashSummary(received, expenses)
+    }
+
     fun addPayment(
         projectId: String,
         amountKopecks: Long,
@@ -226,9 +436,16 @@ class LocalDatabase(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME,
             )
         }
         val projects = mutableListOf<ProjectRecord>()
-        db.query("projects", arrayOf("id", "client_id", "title", "total_kopecks", "status", "created_at"), null, null, null, null, "created_at").use { cursor ->
+        db.query(
+            "projects",
+            arrayOf("id", "client_id", "title", "total_kopecks", "status", "created_at", "deadline_at", "next_action", "next_action_at", "notes"),
+            null, null, null, null, "created_at",
+        ).use { cursor ->
             while (cursor.moveToNext()) projects += ProjectRecord(
-                cursor.getString(0), cursor.getString(1), cursor.getString(2), cursor.getLong(3), WorkStatus.valueOf(cursor.getString(4)), cursor.getLong(5)
+                id = cursor.getString(0), clientId = cursor.getString(1), title = cursor.getString(2),
+                totalKopecks = cursor.getLong(3), status = WorkStatus.valueOf(cursor.getString(4)), createdAt = cursor.getLong(5),
+                deadlineAt = if (cursor.isNull(6)) null else cursor.getLong(6), nextAction = cursor.getString(7),
+                nextActionAt = if (cursor.isNull(8)) null else cursor.getLong(8), notes = cursor.getString(9),
             )
         }
         val payments = mutableListOf<PaymentRecord>()
@@ -237,7 +454,25 @@ class LocalDatabase(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME,
                 cursor.getString(0), cursor.getString(1), cursor.getLong(2), PaymentKind.valueOf(cursor.getString(3)), cursor.getLong(4), cursor.getString(5), cursor.getString(6), cursor.getString(7)
             )
         }
-        return WorkspaceSnapshot(clients, projects, payments)
+        val expenses = mutableListOf<ProjectExpense>()
+        db.query("project_expenses", arrayOf("id", "project_id", "title", "amount_kopecks", "spent_at"), null, null, null, null, "spent_at").use { cursor ->
+            while (cursor.moveToNext()) expenses += ProjectExpense(
+                cursor.getString(0), cursor.getString(1), cursor.getString(2), cursor.getLong(3), cursor.getLong(4),
+            )
+        }
+        val tasks = mutableListOf<ProjectTask>()
+        db.query("project_tasks", arrayOf("id", "project_id", "title", "completed", "created_at"), null, null, null, null, "created_at").use { cursor ->
+            while (cursor.moveToNext()) tasks += ProjectTask(
+                cursor.getString(0), cursor.getString(1), cursor.getString(2), cursor.getInt(3) != 0, cursor.getLong(4),
+            )
+        }
+        val links = mutableListOf<ProjectLink>()
+        db.query("project_links", arrayOf("id", "project_id", "title", "url", "created_at"), null, null, null, null, "created_at").use { cursor ->
+            while (cursor.moveToNext()) links += ProjectLink(
+                cursor.getString(0), cursor.getString(1), cursor.getString(2), cursor.getString(3), cursor.getLong(4),
+            )
+        }
+        return WorkspaceSnapshot(clients, projects, payments, expenses, tasks, links)
     }
 
     fun replaceAll(snapshot: WorkspaceSnapshot, payments: List<PaymentRecord>) {
@@ -245,6 +480,9 @@ class LocalDatabase(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME,
         db.beginTransaction()
         try {
             db.delete("payments", null, null)
+            db.delete("project_expenses", null, null)
+            db.delete("project_tasks", null, null)
+            db.delete("project_links", null, null)
             db.delete("projects", null, null)
             db.delete("clients", null, null)
             snapshot.clients.forEach { client ->
@@ -257,6 +495,9 @@ class LocalDatabase(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME,
                 db.insertOrThrow("projects", null, ContentValues().apply {
                     put("id", project.id); put("client_id", project.clientId); put("title", project.title)
                     put("total_kopecks", project.totalKopecks); put("status", project.status.name); put("created_at", project.createdAt)
+                    if (project.deadlineAt == null) putNull("deadline_at") else put("deadline_at", project.deadlineAt)
+                    put("next_action", project.nextAction); if (project.nextActionAt == null) putNull("next_action_at") else put("next_action_at", project.nextActionAt)
+                    put("notes", project.notes)
                 })
             }
             payments.forEach { payment ->
@@ -264,6 +505,24 @@ class LocalDatabase(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME,
                     put("id", payment.id); put("project_id", payment.projectId); put("amount_kopecks", payment.amountKopecks)
                     put("kind", payment.kind.name); put("paid_at", payment.paidAt); put("note", payment.note)
                     put("receipt_path", payment.receiptPath); put("receipt_name", payment.receiptName)
+                })
+            }
+            snapshot.expenses.forEach { expense ->
+                db.insertOrThrow("project_expenses", null, ContentValues().apply {
+                    put("id", expense.id); put("project_id", expense.projectId); put("title", expense.title)
+                    put("amount_kopecks", expense.amountKopecks); put("spent_at", expense.spentAt)
+                })
+            }
+            snapshot.tasks.forEach { task ->
+                db.insertOrThrow("project_tasks", null, ContentValues().apply {
+                    put("id", task.id); put("project_id", task.projectId); put("title", task.title)
+                    put("completed", if (task.completed) 1 else 0); put("created_at", task.createdAt)
+                })
+            }
+            snapshot.links.forEach { link ->
+                db.insertOrThrow("project_links", null, ContentValues().apply {
+                    put("id", link.id); put("project_id", link.projectId); put("title", link.title)
+                    put("url", link.url); put("created_at", link.createdAt)
                 })
             }
             db.setTransactionSuccessful()
@@ -274,6 +533,6 @@ class LocalDatabase(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME,
 
     companion object {
         private const val DATABASE_NAME = "web_uchet_local.db"
-        private const val DATABASE_VERSION = 1
+        private const val DATABASE_VERSION = 2
     }
 }

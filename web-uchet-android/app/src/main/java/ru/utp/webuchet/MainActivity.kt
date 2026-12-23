@@ -1,8 +1,11 @@
 package ru.utp.webuchet
 
+import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.OpenableColumns
 import androidx.activity.ComponentActivity
@@ -60,6 +63,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.Dispatchers
@@ -68,8 +72,13 @@ import kotlinx.coroutines.withContext
 import ru.utp.webuchet.data.BackupEncryption
 import ru.utp.webuchet.data.LocalBackupManager
 import ru.utp.webuchet.data.LocalDatabase
+import ru.utp.webuchet.data.MonthlyCashSummary
 import ru.utp.webuchet.data.PaymentKind
+import ru.utp.webuchet.data.ProjectExpense
+import ru.utp.webuchet.data.ProjectLink
 import ru.utp.webuchet.data.ProjectPayment
+import ru.utp.webuchet.data.ProjectReminders
+import ru.utp.webuchet.data.ProjectTask
 import ru.utp.webuchet.data.WorkProject
 import ru.utp.webuchet.data.WorkStatus
 import ru.utp.webuchet.data.formatMoney
@@ -118,6 +127,22 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private data class LoadedWorkspace(
+    val projects: List<WorkProject>,
+    val payments: List<ProjectPayment>,
+    val expenses: List<ProjectExpense>,
+    val tasks: List<ProjectTask>,
+    val links: List<ProjectLink>,
+    val monthSummary: MonthlyCashSummary,
+)
+
+private data class LoadedProjectDetails(
+    val payments: List<ProjectPayment>,
+    val expenses: List<ProjectExpense>,
+    val tasks: List<ProjectTask>,
+    val links: List<ProjectLink>,
+)
+
 private enum class MainTab(val label: String, val mark: String) {
     OVERVIEW("Обзор", "⌂"),
     PROJECTS("Проекты", "▤"),
@@ -131,6 +156,10 @@ private fun WebUchetApp(database: LocalDatabase, backupManager: LocalBackupManag
     val snackbar = remember { SnackbarHostState() }
     var projects by remember { mutableStateOf(emptyList<WorkProject>()) }
     var payments by remember { mutableStateOf(emptyList<ProjectPayment>()) }
+    var expenses by remember { mutableStateOf(emptyList<ProjectExpense>()) }
+    var tasks by remember { mutableStateOf(emptyList<ProjectTask>()) }
+    var links by remember { mutableStateOf(emptyList<ProjectLink>()) }
+    var monthSummary by remember { mutableStateOf(MonthlyCashSummary(0, 0)) }
     var selectedProjectId by remember { mutableStateOf<String?>(null) }
     var currentTab by remember { mutableStateOf(MainTab.OVERVIEW) }
     var search by remember { mutableStateOf("") }
@@ -145,11 +174,23 @@ private fun WebUchetApp(database: LocalDatabase, backupManager: LocalBackupManag
     var selectedReceiptUri by remember { mutableStateOf<Uri?>(null) }
 
     suspend fun reload() {
+        val selectedId = selectedProjectId
         val data = withContext(Dispatchers.IO) {
-            database.listProjects() to selectedProjectId?.let(database::listPayments).orEmpty()
+            LoadedWorkspace(
+                projects = database.listProjects(),
+                payments = selectedId?.let(database::listPayments).orEmpty(),
+                expenses = selectedId?.let(database::listProjectExpenses).orEmpty(),
+                tasks = selectedId?.let(database::listProjectTasks).orEmpty(),
+                links = selectedId?.let(database::listProjectLinks).orEmpty(),
+                monthSummary = database.currentMonthCashSummary(),
+            )
         }
-        projects = data.first
-        payments = data.second
+        projects = data.projects
+        payments = data.payments
+        expenses = data.expenses
+        tasks = data.tasks
+        links = data.links
+        monthSummary = data.monthSummary
     }
 
     suspend fun saveLocalBackup() {
@@ -168,11 +209,22 @@ private fun WebUchetApp(database: LocalDatabase, backupManager: LocalBackupManag
     LaunchedEffect(Unit) {
         reload()
         runCatching { saveLocalBackup() }
+        withContext(Dispatchers.IO) { ProjectReminders.rescheduleAll(context, database) }
     }
     LaunchedEffect(selectedProjectId) {
-        payments = selectedProjectId?.let { projectId ->
-            withContext(Dispatchers.IO) { database.listPayments(projectId) }
-        }.orEmpty()
+        val projectId = selectedProjectId
+        val detailData = withContext(Dispatchers.IO) {
+            LoadedProjectDetails(
+                payments = projectId?.let(database::listPayments).orEmpty(),
+                expenses = projectId?.let(database::listProjectExpenses).orEmpty(),
+                tasks = projectId?.let(database::listProjectTasks).orEmpty(),
+                links = projectId?.let(database::listProjectLinks).orEmpty(),
+            )
+        }
+        payments = detailData.payments
+        expenses = detailData.expenses
+        tasks = detailData.tasks
+        links = detailData.links
     }
 
     val pdfPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -198,6 +250,19 @@ private fun WebUchetApp(database: LocalDatabase, backupManager: LocalBackupManag
         if (uri != null) {
             restorePassphrase = ""
             restoreUri = uri
+        }
+    }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (!granted) scope.launch {
+            snackbar.showSnackbar("Напоминание сохранено в приложении, но Android не разрешил показывать уведомления.")
+        }
+    }
+
+    fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
 
@@ -242,11 +307,93 @@ private fun WebUchetApp(database: LocalDatabase, backupManager: LocalBackupManag
                     ProjectDetails(
                         project = selectedProject,
                         payments = payments,
+                        expenses = expenses,
+                        tasks = tasks,
+                        links = links,
                         onBack = { selectedProjectId = null },
                         onStatusChange = { status ->
                             scope.launch {
-                                withContext(Dispatchers.IO) { database.setProjectStatus(selectedProject.id, status) }
+                                val updated = withContext(Dispatchers.IO) {
+                                    database.setProjectStatus(selectedProject.id, status)
+                                    database.getProject(selectedProject.id)
+                                }
+                                updated?.let { ProjectReminders.schedule(context, it) }
                                 refreshAfterChange("Статус проекта обновлён.")
+                            }
+                        },
+                        onSavePlan = { deadlineAt, nextAction, nextActionAt, notes ->
+                            scope.launch {
+                                val updated = withContext(Dispatchers.IO) {
+                                    database.updateProjectPlan(selectedProject.id, deadlineAt, nextAction, nextActionAt, notes)
+                                    database.getProject(selectedProject.id)
+                                }
+                                updated?.let { project ->
+                                    ProjectReminders.schedule(context, project)
+                                    if (ProjectReminders.hasUpcomingReminder(project)) requestNotificationPermissionIfNeeded()
+                                }
+                                refreshAfterChange("План проекта сохранён.")
+                            }
+                        },
+                        onAddTask = { title ->
+                            scope.launch {
+                                withContext(Dispatchers.IO) { database.addProjectTask(selectedProject.id, title) }
+                                refreshAfterChange("Задача добавлена.")
+                            }
+                        },
+                        onToggleTask = { taskId, completed ->
+                            scope.launch {
+                                withContext(Dispatchers.IO) { database.setProjectTaskCompleted(taskId, completed) }
+                                refreshAfterChange(if (completed) "Задача выполнена." else "Задача возвращена в работу.")
+                            }
+                        },
+                        onDeleteTask = { taskId ->
+                            scope.launch {
+                                withContext(Dispatchers.IO) { database.deleteProjectTask(taskId) }
+                                refreshAfterChange("Задача удалена.")
+                            }
+                        },
+                        onAddExpense = { title, amount ->
+                            scope.launch {
+                                withContext(Dispatchers.IO) { database.addProjectExpense(selectedProject.id, title, amount) }
+                                refreshAfterChange("Расход записан.")
+                            }
+                        },
+                        onDeleteExpense = { expenseId ->
+                            scope.launch {
+                                withContext(Dispatchers.IO) { database.deleteProjectExpense(expenseId) }
+                                refreshAfterChange("Расход удалён.")
+                            }
+                        },
+                        onSaveNotes = { notes ->
+                            scope.launch {
+                                withContext(Dispatchers.IO) {
+                                    database.updateProjectPlan(
+                                        selectedProject.id,
+                                        selectedProject.deadlineAt,
+                                        selectedProject.nextAction,
+                                        selectedProject.nextActionAt,
+                                        notes,
+                                    )
+                                }
+                                refreshAfterChange("Заметка сохранена.")
+                            }
+                        },
+                        onAddLink = { title, url ->
+                            val normalized = normalizeWebsite(url)
+                            if (normalized == null) {
+                                scope.launch { snackbar.showSnackbar("Проверьте адрес ссылки.") }
+                            } else {
+                                scope.launch {
+                                    withContext(Dispatchers.IO) { database.addProjectLink(selectedProject.id, title, normalized) }
+                                    refreshAfterChange("Ссылка добавлена.")
+                                }
+                            }
+                        },
+                        onOpenLink = { url -> openWebsite(context, url) },
+                        onDeleteLink = { linkId ->
+                            scope.launch {
+                                withContext(Dispatchers.IO) { database.deleteProjectLink(linkId) }
+                                refreshAfterChange("Ссылка удалена.")
                             }
                         },
                         onAddPayment = { selectedReceiptUri = null; showPaymentForm = true },
@@ -256,6 +403,7 @@ private fun WebUchetApp(database: LocalDatabase, backupManager: LocalBackupManag
                 }
                 currentTab == MainTab.OVERVIEW -> OverviewScreen(
                     projects = projects,
+                    monthSummary = monthSummary,
                     onOpenProject = { selectedProjectId = it },
                     onAddProject = { showProjectForm = true },
                     onShowProjects = { currentTab = MainTab.PROJECTS },
@@ -448,7 +596,12 @@ private fun WebUchetApp(database: LocalDatabase, backupManager: LocalBackupManag
                             runCatching { backupManager.restoreFrom(uri, database, selectedPassphrase) }
                         }
                         result.fold(
-                            { reload(); snackbar.showSnackbar("Данные восстановлены на этом телефоне.") },
+                            {
+                                withContext(Dispatchers.IO) { ProjectReminders.rescheduleAll(context, database) }
+                                selectedProjectId = null
+                                reload()
+                                snackbar.showSnackbar("Данные восстановлены на этом телефоне.")
+                            },
                             { snackbar.showSnackbar("Не удалось восстановить архив: ${it.message ?: "файл повреждён"}") },
                         )
                     }
@@ -477,14 +630,28 @@ private fun AppHeader() {
 @Composable
 private fun OverviewScreen(
     projects: List<WorkProject>,
+    monthSummary: MonthlyCashSummary,
     onOpenProject: (String) -> Unit,
     onAddProject: () -> Unit,
     onShowProjects: () -> Unit,
 ) {
+    val now = System.currentTimeMillis()
+    val weekAhead = now + 7L * 24 * 60 * 60 * 1000
     val completedDebt = projects.filter { it.status == WorkStatus.COMPLETED }.sumOf { it.balanceKopecks }
     val allDebt = projects.sumOf { it.balanceKopecks }
     val inProgress = projects.count { it.status == WorkStatus.IN_PROGRESS }
     val completed = projects.count { it.status == WorkStatus.COMPLETED }
+    val attentionProjects = projects.filter { project ->
+        project.status == WorkStatus.IN_PROGRESS && (
+            project.isOverdue ||
+                project.deadlineAt?.let { it < weekAhead } == true ||
+                project.nextActionAt?.let { it <= weekAhead } == true
+            )
+    }.sortedWith(
+        compareBy<WorkProject> { if (it.isOverdue) 0 else 1 }
+            .thenBy { listOfNotNull(it.nextActionAt, it.deadlineAt).minOrNull() ?: Long.MAX_VALUE },
+    ).take(3)
+
     Text("Ваши проекты", style = MaterialTheme.typography.headlineSmall, color = Ink, fontWeight = FontWeight.Bold)
     Text("Учёт хранится только в приложении на этом устройстве.", color = Muted, style = MaterialTheme.typography.bodyMedium)
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -496,6 +663,36 @@ private fun OverviewScreen(
             Text("Осталось получить", color = Muted, style = MaterialTheme.typography.labelLarge)
             Text(formatMoney(allDebt), color = Ink, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             Text("По готовым проектам: ${formatMoney(completedDebt)}", color = Amber, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(20.dp)) {
+        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Движение денег · этот месяц", color = Ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            MoneyLine("Получено от клиентов", formatMoney(monthSummary.receivedKopecks))
+            MoneyLine("Расходы", formatMoney(monthSummary.expensesKopecks))
+            MoneyLine("Поступления минус расходы", formatMoney(monthSummary.netKopecks), emphasize = true)
+            Text("По датам оплат и расходов за месяц; это денежный поток, а не прибыль проектов.", color = Muted, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+    if (attentionProjects.isNotEmpty()) {
+        Text("Сроки и ближайшие дела", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        attentionProjects.forEach { project ->
+            Card(
+                modifier = Modifier.fillMaxWidth().clickable { onOpenProject(project.id) },
+                colors = CardDefaults.cardColors(containerColor = if (project.isOverdue) PaleAmber else Color.White),
+                shape = RoundedCornerShape(16.dp),
+            ) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(project.title, color = Ink, fontWeight = FontWeight.SemiBold)
+                    Text(project.clientName, color = Muted, style = MaterialTheme.typography.bodySmall)
+                    when {
+                        project.isOverdue -> Text("Срок просрочен · ${project.deadlineAt?.let(::formatProjectDate).orEmpty()}", color = Color(0xFFAD493D), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                        project.nextActionAt != null && project.nextActionAt <= now -> Text("Пора: ${project.nextAction.ifBlank { "действие по проекту" }}", color = Amber, style = MaterialTheme.typography.bodySmall)
+                        project.deadlineAt != null && project.deadlineAt < weekAhead -> Text("Срок: ${formatProjectDate(project.deadlineAt)}", color = Amber, style = MaterialTheme.typography.bodySmall)
+                        project.nextActionAt != null -> Text("${project.nextAction.ifBlank { "Следующее действие" }} · ${formatProjectDateTime(project.nextActionAt)}", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
         }
     }
     Button(onClick = onAddProject, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
@@ -556,6 +753,19 @@ private fun ProjectCard(project: WorkProject, onOpenProject: (String) -> Unit) {
                 StatusPill(project.status)
             }
             Text(project.clientName, color = Muted, style = MaterialTheme.typography.bodyMedium)
+            project.deadlineAt?.let { deadline ->
+                Text(
+                    "Срок ${formatProjectDate(deadline)}${if (project.isOverdue) " · просрочен" else ""}",
+                    color = if (project.isOverdue) Color(0xFFAD493D) else Muted,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            if (project.nextAction.isNotBlank()) {
+                Text("Далее: ${project.nextAction}", color = Ink, style = MaterialTheme.typography.bodySmall)
+            }
+            project.nextActionAt?.let { reminder ->
+                Text("Напомнить ${formatProjectDateTime(reminder)}", color = Muted, style = MaterialTheme.typography.bodySmall)
+            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Стоимость ${formatMoney(project.totalKopecks)}", color = Muted, style = MaterialTheme.typography.bodySmall)
                 Text("Остаток ${formatMoney(project.balanceKopecks)}", color = if (project.balanceKopecks > 0) Amber else Teal, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
@@ -577,8 +787,21 @@ private fun StatusPill(status: WorkStatus) {
 private fun ProjectDetails(
     project: WorkProject,
     payments: List<ProjectPayment>,
+    expenses: List<ProjectExpense>,
+    tasks: List<ProjectTask>,
+    links: List<ProjectLink>,
     onBack: () -> Unit,
     onStatusChange: (WorkStatus) -> Unit,
+    onSavePlan: (Long?, String, Long?, String) -> Unit,
+    onAddTask: (String) -> Unit,
+    onToggleTask: (String, Boolean) -> Unit,
+    onDeleteTask: (String) -> Unit,
+    onAddExpense: (String, Long) -> Unit,
+    onDeleteExpense: (String) -> Unit,
+    onSaveNotes: (String) -> Unit,
+    onAddLink: (String, String) -> Unit,
+    onOpenLink: (String) -> Unit,
+    onDeleteLink: (String) -> Unit,
     onAddPayment: () -> Unit,
     onOpenReceipt: (ProjectPayment) -> Unit,
     onDeletePayment: (String) -> Unit,
@@ -619,6 +842,18 @@ private fun ProjectDetails(
             if (project.overpaidKopecks > 0) Text("Переплата: ${formatMoney(project.overpaidKopecks)}", color = Teal, style = MaterialTheme.typography.bodySmall)
         }
     }
+    ProjectPlanningCard(project, onSavePlan)
+    ProjectChecklistCard(tasks, onAddTask, onToggleTask, onDeleteTask)
+    ProjectExpensesCard(
+        expenses = expenses,
+        totalKopecks = project.expensesKopecks,
+        plannedProfitKopecks = project.plannedProfitKopecks,
+        plannedProfitMarginPercent = project.plannedProfitMarginPercent,
+        onAdd = onAddExpense,
+        onDelete = onDeleteExpense,
+    )
+    ProjectNotesCard(project.notes, onSaveNotes)
+    ProjectLinksCard(links, onAddLink, onOpenLink, onDeleteLink)
     Button(onClick = onAddPayment, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
         Text("＋  Записать оплату")
     }

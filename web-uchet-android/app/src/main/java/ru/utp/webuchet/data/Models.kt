@@ -22,11 +22,34 @@ data class WorkProject(
     val title: String,
     val totalKopecks: Long,
     val paidKopecks: Long,
+    val expensesKopecks: Long,
     val status: WorkStatus,
     val createdAt: Long,
+    val deadlineAt: Long?,
+    val nextAction: String,
+    val nextActionAt: Long?,
+    val notes: String,
 ) {
     val balanceKopecks: Long get() = (totalKopecks - paidKopecks).coerceAtLeast(0L)
     val overpaidKopecks: Long get() = (paidKopecks - totalKopecks).coerceAtLeast(0L)
+    val plannedProfitKopecks: Long get() = totalKopecks - expensesKopecks
+    val plannedProfitMarginPercent: Int get() =
+        if (totalKopecks <= 0L) 0 else (plannedProfitKopecks.toDouble() / totalKopecks * 100).toInt()
+
+    val isOverdue: Boolean get() = isOverdueAt(System.currentTimeMillis())
+
+    fun isOverdueAt(now: Long): Boolean {
+        val deadline = deadlineAt ?: return false
+        val endOfDeadlineDay = java.util.Calendar.getInstance().apply {
+            timeInMillis = deadline
+            set(java.util.Calendar.HOUR_OF_DAY, 0)
+            set(java.util.Calendar.MINUTE, 0)
+            set(java.util.Calendar.SECOND, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+            add(java.util.Calendar.DAY_OF_MONTH, 1)
+        }.timeInMillis
+        return status == WorkStatus.IN_PROGRESS && now >= endOfDeadlineDay
+    }
 }
 
 data class ProjectPayment(
@@ -56,6 +79,10 @@ data class ProjectRecord(
     val totalKopecks: Long,
     val status: WorkStatus,
     val createdAt: Long,
+    val deadlineAt: Long? = null,
+    val nextAction: String = "",
+    val nextActionAt: Long? = null,
+    val notes: String = "",
 )
 
 data class PaymentRecord(
@@ -69,10 +96,44 @@ data class PaymentRecord(
     val receiptName: String,
 )
 
+data class ProjectExpense(
+    val id: String,
+    val projectId: String,
+    val title: String,
+    val amountKopecks: Long,
+    val spentAt: Long,
+)
+
+data class ProjectTask(
+    val id: String,
+    val projectId: String,
+    val title: String,
+    val completed: Boolean,
+    val createdAt: Long,
+)
+
+data class ProjectLink(
+    val id: String,
+    val projectId: String,
+    val title: String,
+    val url: String,
+    val createdAt: Long,
+)
+
+data class MonthlyCashSummary(
+    val receivedKopecks: Long,
+    val expensesKopecks: Long,
+) {
+    val netKopecks: Long get() = receivedKopecks - expensesKopecks
+}
+
 data class WorkspaceSnapshot(
     val clients: List<ClientRecord>,
     val projects: List<ProjectRecord>,
     val payments: List<PaymentRecord>,
+    val expenses: List<ProjectExpense> = emptyList(),
+    val tasks: List<ProjectTask> = emptyList(),
+    val links: List<ProjectLink> = emptyList(),
 )
 
 fun formatMoney(kopecks: Long): String {

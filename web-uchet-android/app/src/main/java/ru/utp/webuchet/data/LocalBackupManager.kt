@@ -221,6 +221,8 @@ class LocalBackupManager(private val context: Context) {
                 put(JSONObject().apply {
                     put("id", project.id); put("clientId", project.clientId); put("title", project.title)
                     put("totalKopecks", project.totalKopecks); put("status", project.status.name); put("createdAt", project.createdAt)
+                    put("deadlineAt", project.deadlineAt ?: JSONObject.NULL); put("nextAction", project.nextAction)
+                    put("nextActionAt", project.nextActionAt ?: JSONObject.NULL); put("notes", project.notes)
                 })
             }
         }
@@ -234,6 +236,30 @@ class LocalBackupManager(private val context: Context) {
                 })
             }
         }
+        val expensesJson = JSONArray().apply {
+            expenses.forEach { expense ->
+                put(JSONObject().apply {
+                    put("id", expense.id); put("projectId", expense.projectId); put("title", expense.title)
+                    put("amountKopecks", expense.amountKopecks); put("spentAt", expense.spentAt)
+                })
+            }
+        }
+        val tasksJson = JSONArray().apply {
+            tasks.forEach { task ->
+                put(JSONObject().apply {
+                    put("id", task.id); put("projectId", task.projectId); put("title", task.title)
+                    put("completed", task.completed); put("createdAt", task.createdAt)
+                })
+            }
+        }
+        val linksJson = JSONArray().apply {
+            links.forEach { link ->
+                put(JSONObject().apply {
+                    put("id", link.id); put("projectId", link.projectId); put("title", link.title)
+                    put("url", link.url); put("createdAt", link.createdAt)
+                })
+            }
+        }
         return JSONObject().apply {
             put("format", FORMAT_NAME)
             put("version", FORMAT_VERSION)
@@ -241,12 +267,16 @@ class LocalBackupManager(private val context: Context) {
             put("clients", clientsJson)
             put("projects", projectsJson)
             put("payments", paymentsJson)
+            put("expenses", expensesJson)
+            put("tasks", tasksJson)
+            put("links", linksJson)
         }.toString()
     }
 
     private fun parseSnapshot(jsonText: String, receiptPaymentIds: Set<String>): WorkspaceSnapshot {
         val root = JSONObject(jsonText)
-        require(root.optString("format") == FORMAT_NAME && root.optInt("version") == FORMAT_VERSION) {
+        val version = root.optInt("version")
+        require(root.optString("format") == FORMAT_NAME && version in 1..FORMAT_VERSION) {
             "Этот архив создан другой версией ВебУчёта или повреждён."
         }
         val clients = root.getJSONArray("clients").toObjectList { item ->
@@ -259,7 +289,9 @@ class LocalBackupManager(private val context: Context) {
             ProjectRecord(
                 id = item.getString("id"), clientId = item.getString("clientId"), title = item.getString("title"),
                 totalKopecks = item.getLong("totalKopecks"), status = WorkStatus.valueOf(item.getString("status")),
-                createdAt = item.getLong("createdAt"),
+                createdAt = item.getLong("createdAt"), deadlineAt = item.nullableLong("deadlineAt"),
+                nextAction = item.optString("nextAction"), nextActionAt = item.nullableLong("nextActionAt"),
+                notes = item.optString("notes"),
             )
         }
         val payments = root.getJSONArray("payments").toObjectList { item ->
@@ -278,9 +310,30 @@ class LocalBackupManager(private val context: Context) {
                 receiptPath = if (receiptId != null) "receipts/$receiptId.pdf" else "", receiptName = item.optString("receiptName"),
             )
         }
+        val expenses = (root.optJSONArray("expenses") ?: JSONArray()).toObjectList { item ->
+            ProjectExpense(
+                id = item.getString("id"), projectId = item.getString("projectId"), title = item.getString("title"),
+                amountKopecks = item.getLong("amountKopecks"), spentAt = item.getLong("spentAt"),
+            )
+        }
+        val tasks = (root.optJSONArray("tasks") ?: JSONArray()).toObjectList { item ->
+            ProjectTask(
+                id = item.getString("id"), projectId = item.getString("projectId"), title = item.getString("title"),
+                completed = item.getBoolean("completed"), createdAt = item.getLong("createdAt"),
+            )
+        }
+        val links = (root.optJSONArray("links") ?: JSONArray()).toObjectList { item ->
+            ProjectLink(
+                id = item.getString("id"), projectId = item.getString("projectId"), title = item.getString("title"),
+                url = item.getString("url"), createdAt = item.getLong("createdAt"),
+            )
+        }
         require(clients.map { it.id }.toSet().size == clients.size) { "В архиве повторяются клиенты." }
         require(projects.map { it.id }.toSet().size == projects.size) { "В архиве повторяются проекты." }
         require(payments.map { it.id }.toSet().size == payments.size) { "В архиве повторяются оплаты." }
+        require(expenses.map { it.id }.toSet().size == expenses.size) { "В архиве повторяются расходы." }
+        require(tasks.map { it.id }.toSet().size == tasks.size) { "В архиве повторяются задачи." }
+        require(links.map { it.id }.toSet().size == links.size) { "В архиве повторяются ссылки." }
         val clientIds = clients.map(ClientRecord::id).toSet()
         val projectIds = projects.map(ProjectRecord::id).toSet()
         val phoneKeys = clients.map(ClientRecord::phoneKey)
@@ -292,7 +345,23 @@ class LocalBackupManager(private val context: Context) {
         require(payments.all { it.projectId in projectIds && it.amountKopecks > 0 }) {
             "В архиве найдены некорректные данные оплаты."
         }
-        return WorkspaceSnapshot(clients, projects, payments)
+        require(expenses.all { it.projectId in projectIds && it.title.isNotBlank() && it.amountKopecks > 0 }) {
+            "В архиве найдены некорректные данные расходов."
+        }
+        require(tasks.all { it.projectId in projectIds && it.title.isNotBlank() }) {
+            "В архиве найдены некорректные данные задач."
+        }
+        require(links.all { it.projectId in projectIds && it.title.isNotBlank() && normalizeWebsite(it.url) == it.url }) {
+            "В архиве найдены некорректные ссылки."
+        }
+        return WorkspaceSnapshot(clients, projects, payments, expenses, tasks, links)
+    }
+
+    private fun JSONObject.nullableLong(key: String): Long? {
+        val value = opt(key)
+        if (value == null || value == JSONObject.NULL) return null
+        return (value as? Number)?.toLong() ?: value.toString().toLongOrNull()
+            ?: throw IllegalArgumentException("В архиве найдена некорректная дата.")
     }
 
     private fun <T> JSONArray.toObjectList(transform: (JSONObject) -> T): List<T> {
@@ -320,7 +389,7 @@ class LocalBackupManager(private val context: Context) {
 
     companion object {
         private const val FORMAT_NAME = "webuchet-backup"
-        private const val FORMAT_VERSION = 1
+        private const val FORMAT_VERSION = 2
         private const val MAX_ENTRY_BYTES = 25 * 1024 * 1024
         private const val MAX_ARCHIVE_BYTES = 100L * 1024 * 1024
         private const val MAX_RECORDS = 100_000
