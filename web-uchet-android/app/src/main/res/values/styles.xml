@@ -1,0 +1,11 @@
+<resources>
+    <style name="Theme.WebUchet" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#4E766F</item>
+        <item name="android:statusBarColor">#F6F4EF</item>
+        <item name="android:navigationBarColor">#F6F4EF</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowActionModeOverlay">true</item>
+    </style>
+</resources>

@@ -464,3 +464,7 @@ a prize description and/or points; second and third places may be left blank (a 
 second). Photos are optional. The public offer card shows only configured places, and the draw
 requires at least one participant: with fewer participants than places, the top places are drawn
 among them and the rest stay unawarded. Promotions do not have prize places.
+
+## ВебУчёт — private Android installer
+
+Full administrators can open `/admin/web-uchet` to upload, download, replace, or remove the separate `ВебУчёт` APK. The web/API stores only the installer; the app's client list, project totals, payments, and PDF receipts remain on the phone and are not synchronized to the website. The server accepts only package `ru.utp.webuchet` and a version code newer than the current APK. Build instructions and local-storage details live in [`../web-uchet-android/README.md`](../web-uchet-android/README.md).

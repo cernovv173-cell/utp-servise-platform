@@ -1,0 +1,739 @@
+package ru.utp.webuchet
+
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.provider.OpenableColumns
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
+import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import ru.utp.webuchet.data.LocalBackupManager
+import ru.utp.webuchet.data.LocalDatabase
+import ru.utp.webuchet.data.PaymentKind
+import ru.utp.webuchet.data.ProjectPayment
+import ru.utp.webuchet.data.WorkProject
+import ru.utp.webuchet.data.WorkStatus
+import ru.utp.webuchet.data.formatMoney
+import ru.utp.webuchet.data.normalizePhoneKey
+import ru.utp.webuchet.data.normalizeWebsite
+import ru.utp.webuchet.data.parseMoneyKopecks
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.UUID
+
+private val Canvas = Color(0xFFF6F4EF)
+private val Ink = Color(0xFF222D35)
+private val Muted = Color(0xFF67747A)
+private val Teal = Color(0xFF4E766F)
+private val PaleTeal = Color(0xFFE5EFEC)
+private val Amber = Color(0xFFB57739)
+private val PaleAmber = Color(0xFFF5EBDD)
+private val Border = Color(0xFFE5E2DB)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val database = LocalDatabase(this)
+        val backupManager = LocalBackupManager(this)
+        setContent {
+            MaterialTheme(
+                colorScheme = lightColorScheme(
+                    primary = Teal,
+                    onPrimary = Color.White,
+                    secondary = Amber,
+                    background = Canvas,
+                    surface = Color.White,
+                    onSurface = Ink,
+                    onBackground = Ink,
+                    outline = Border,
+                ),
+            ) {
+                Surface(modifier = Modifier.fillMaxSize(), color = Canvas) {
+                    WebUchetApp(database, backupManager)
+                }
+            }
+        }
+    }
+}
+
+private enum class MainTab(val label: String, val mark: String) {
+    OVERVIEW("Обзор", "⌂"),
+    PROJECTS("Проекты", "▤"),
+    BACKUP("Копия", "↥"),
+}
+
+@Composable
+private fun WebUchetApp(database: LocalDatabase, backupManager: LocalBackupManager) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
+    var projects by remember { mutableStateOf(emptyList<WorkProject>()) }
+    var payments by remember { mutableStateOf(emptyList<ProjectPayment>()) }
+    var selectedProjectId by remember { mutableStateOf<String?>(null) }
+    var currentTab by remember { mutableStateOf(MainTab.OVERVIEW) }
+    var search by remember { mutableStateOf("") }
+    var showProjectForm by remember { mutableStateOf(false) }
+    var showPaymentForm by remember { mutableStateOf(false) }
+    var deletePaymentId by remember { mutableStateOf<String?>(null) }
+    var restoreUri by remember { mutableStateOf<Uri?>(null) }
+    var selectedReceiptUri by remember { mutableStateOf<Uri?>(null) }
+
+    suspend fun reload() {
+        val data = withContext(Dispatchers.IO) {
+            database.listProjects() to selectedProjectId?.let(database::listPayments).orEmpty()
+        }
+        projects = data.first
+        payments = data.second
+    }
+
+    suspend fun saveLocalBackup() {
+        withContext(Dispatchers.IO) { backupManager.writeLatest(database) }
+    }
+
+    suspend fun refreshAfterChange(successMessage: String) {
+        reload()
+        val backupFailure = runCatching { saveLocalBackup() }.exceptionOrNull()
+        snackbar.showSnackbar(
+            if (backupFailure == null) successMessage
+            else "$successMessage Не удалось обновить резервную копию: ${backupFailure.message ?: "проверьте свободное место"}"
+        )
+    }
+
+    LaunchedEffect(Unit) {
+        reload()
+        runCatching { saveLocalBackup() }
+    }
+    LaunchedEffect(selectedProjectId) {
+        payments = selectedProjectId?.let { projectId ->
+            withContext(Dispatchers.IO) { database.listPayments(projectId) }
+        }.orEmpty()
+    }
+
+    val pdfPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        selectedReceiptUri = uri
+    }
+    val exportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri != null) scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { backupManager.exportTo(uri, database) }
+            }
+            snackbar.showSnackbar(result.fold({ "Резервная копия сохранена в выбранную папку телефона." }, { "Не удалось сохранить копию: ${it.message ?: "ошибка файла"}" }))
+        }
+    }
+    val importPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) restoreUri = uri
+    }
+
+    val selectedProject = projects.firstOrNull { it.id == selectedProjectId }
+    val visibleProjects = projects.filter { project ->
+        val query = search.trim().lowercase(Locale.getDefault())
+        query.isBlank() || listOf(project.title, project.clientName, project.phone, project.website)
+            .any { it.lowercase(Locale.getDefault()).contains(query) }
+    }
+
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
+        contentWindowInsets = WindowInsets.navigationBars,
+        bottomBar = {
+            NavigationBar(containerColor = Color.White) {
+                MainTab.entries.forEach { tab ->
+                    NavigationBarItem(
+                        selected = currentTab == tab && selectedProjectId == null,
+                        onClick = {
+                            selectedProjectId = null
+                            currentTab = tab
+                        },
+                        icon = { Text(tab.mark, fontWeight = FontWeight.Bold) },
+                        label = { Text(tab.label) },
+                    )
+                }
+            }
+        },
+        containerColor = Canvas,
+    ) { insets ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(insets)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 18.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            AppHeader()
+            when {
+                selectedProjectId != null && selectedProject != null -> {
+                    ProjectDetails(
+                        project = selectedProject,
+                        payments = payments,
+                        onBack = { selectedProjectId = null },
+                        onStatusChange = { status ->
+                            scope.launch {
+                                withContext(Dispatchers.IO) { database.setProjectStatus(selectedProject.id, status) }
+                                refreshAfterChange("Статус проекта обновлён.")
+                            }
+                        },
+                        onAddPayment = { selectedReceiptUri = null; showPaymentForm = true },
+                        onOpenReceipt = { payment -> openReceipt(context, payment.receiptPath, snackbar, scope) },
+                        onDeletePayment = { paymentId -> deletePaymentId = paymentId },
+                    )
+                }
+                currentTab == MainTab.OVERVIEW -> OverviewScreen(
+                    projects = projects,
+                    onOpenProject = { selectedProjectId = it },
+                    onAddProject = { showProjectForm = true },
+                    onShowProjects = { currentTab = MainTab.PROJECTS },
+                )
+                currentTab == MainTab.PROJECTS -> ProjectsScreen(
+                    projects = visibleProjects,
+                    query = search,
+                    onQueryChange = { search = it },
+                    onOpenProject = { selectedProjectId = it },
+                    onAddProject = { showProjectForm = true },
+                )
+                else -> BackupScreen(
+                    onCreateBackup = { exportPicker.launch("VebUchet-backup.zip") },
+                    onRestoreBackup = { importPicker.launch(arrayOf("application/zip", "application/octet-stream")) },
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+    }
+
+    if (showProjectForm) {
+        ProjectFormDialog(
+            onDismiss = { showProjectForm = false },
+            onSave = { name, phone, website, title, total ->
+                if (name.isBlank() || phone.isBlank() || normalizePhoneKey(phone).length < 5 || title.isBlank() || total == null) {
+                    scope.launch { snackbar.showSnackbar("Заполните ФИО, телефон, название проекта и корректную сумму.") }
+                    return@ProjectFormDialog
+                }
+                val normalizedWebsite = normalizeWebsite(website)
+                if (normalizedWebsite == null) {
+                    scope.launch { snackbar.showSnackbar("Проверьте адрес сайта. Например: example.ru") }
+                    return@ProjectFormDialog
+                }
+                scope.launch {
+                    showProjectForm = false
+                    val projectId = withContext(Dispatchers.IO) {
+                        database.createProject(name, phone, normalizedWebsite, title, total)
+                    }
+                    selectedProjectId = projectId
+                    currentTab = MainTab.PROJECTS
+                    refreshAfterChange("Проект добавлен.")
+                }
+            },
+        )
+    }
+
+    if (showPaymentForm && selectedProject != null) {
+        PaymentFormDialog(
+            onDismiss = { showPaymentForm = false; selectedReceiptUri = null },
+            receiptName = selectedReceiptUri?.let { displayName(context, it) }.orEmpty(),
+            onChoosePdf = { pdfPicker.launch(arrayOf("application/pdf")) },
+            onSave = { amount, kind, note ->
+                val kopecks = parseMoneyKopecks(amount)
+                if (kopecks == null) {
+                    scope.launch { snackbar.showSnackbar("Введите сумму больше нуля, например 15 000 или 15 000,50.") }
+                    return@PaymentFormDialog
+                }
+                val pickedUri = selectedReceiptUri
+                scope.launch {
+                    showPaymentForm = false
+                    selectedReceiptUri = null
+                    val result = withContext(Dispatchers.IO) {
+                        runCatching {
+                            val receipt = pickedUri?.let { copyPdfIntoPrivateStorage(context, it) }
+                            try {
+                                database.addPayment(
+                                    projectId = selectedProject.id,
+                                    amountKopecks = kopecks,
+                                    kind = kind,
+                                    paidAt = System.currentTimeMillis(),
+                                    note = note,
+                                    receiptPath = receipt?.first.orEmpty(),
+                                    receiptName = receipt?.second.orEmpty(),
+                                )
+                            } catch (failure: Exception) {
+                                receipt?.first?.let { File(context.filesDir, it).delete() }
+                                throw failure
+                            }
+                        }
+                    }
+                    result.fold(
+                        { refreshAfterChange("Оплата записана.") },
+                        { snackbar.showSnackbar("Не удалось сохранить оплату: ${it.message ?: "проверьте PDF и свободное место"}") },
+                    )
+                }
+            },
+        )
+    }
+
+    if (deletePaymentId != null) {
+        AlertDialog(
+            onDismissRequest = { deletePaymentId = null },
+            title = { Text("Удалить эту оплату?") },
+            text = { Text("Запись об оплате и прикреплённый PDF-чек будут удалены с телефона.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    val id = deletePaymentId ?: return@TextButton
+                    deletePaymentId = null
+                    scope.launch {
+                        val oldPath = withContext(Dispatchers.IO) { database.deletePayment(id) }
+                        oldPath?.let { File(context.filesDir, it).delete() }
+                        refreshAfterChange("Оплата удалена.")
+                    }
+                }) { Text("Удалить", color = Color(0xFFAD493D)) }
+            },
+            dismissButton = { TextButton(onClick = { deletePaymentId = null }) { Text("Отмена") } },
+        )
+    }
+
+    if (restoreUri != null) {
+        AlertDialog(
+            onDismissRequest = { restoreUri = null },
+            title = { Text("Заменить текущие данные?") },
+            text = { Text("Восстановление полностью заменит текущие проекты, оплаты и чеки данными из архива. Сначала создайте резервную копию текущих записей, если хотите сохранить их.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    val uri = restoreUri ?: return@TextButton
+                    restoreUri = null
+                    scope.launch {
+                        val result = withContext(Dispatchers.IO) { runCatching { backupManager.restoreFrom(uri, database) } }
+                        result.fold(
+                            { reload(); snackbar.showSnackbar("Данные восстановлены на этом телефоне.") },
+                            { snackbar.showSnackbar("Не удалось восстановить архив: ${it.message ?: "файл повреждён"}") },
+                        )
+                    }
+                }) { Text("Заменить данные") }
+            },
+            dismissButton = { TextButton(onClick = { restoreUri = null }) { Text("Отмена") } },
+        )
+    }
+}
+
+@Composable
+private fun AppHeader() {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Surface(shape = RoundedCornerShape(14.dp), color = PaleTeal, modifier = Modifier.size(44.dp)) {
+            androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+                Text("▣", color = Teal, fontWeight = FontWeight.Bold)
+            }
+        }
+        Column {
+            Text("ВебУчёт", style = MaterialTheme.typography.titleLarge, color = Ink, fontWeight = FontWeight.Bold)
+            Text("проекты · оплаты", style = MaterialTheme.typography.bodySmall, color = Muted)
+        }
+    }
+}
+
+@Composable
+private fun OverviewScreen(
+    projects: List<WorkProject>,
+    onOpenProject: (String) -> Unit,
+    onAddProject: () -> Unit,
+    onShowProjects: () -> Unit,
+) {
+    val completedDebt = projects.filter { it.status == WorkStatus.COMPLETED }.sumOf { it.balanceKopecks }
+    val allDebt = projects.sumOf { it.balanceKopecks }
+    val inProgress = projects.count { it.status == WorkStatus.IN_PROGRESS }
+    val completed = projects.count { it.status == WorkStatus.COMPLETED }
+    Text("Ваши проекты", style = MaterialTheme.typography.headlineSmall, color = Ink, fontWeight = FontWeight.Bold)
+    Text("Учёт хранится только в приложении на этом устройстве.", color = Muted, style = MaterialTheme.typography.bodyMedium)
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        MetricCard("В работе", inProgress.toString(), PaleTeal, Modifier.weight(1f))
+        MetricCard("Готово", completed.toString(), PaleAmber, Modifier.weight(1f))
+    }
+    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(20.dp)) {
+        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Осталось получить", color = Muted, style = MaterialTheme.typography.labelLarge)
+            Text(formatMoney(allDebt), color = Ink, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text("По готовым проектам: ${formatMoney(completedDebt)}", color = Amber, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+    Button(onClick = onAddProject, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+        Text("＋  Новый проект")
+    }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+        Text("Недавние проекты", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        TextButton(onClick = onShowProjects) { Text("Все") }
+    }
+    if (projects.isEmpty()) EmptyState("Пока нет проектов", "Добавьте клиента и согласованную стоимость сайта.")
+    projects.take(4).forEach { ProjectCard(it, onOpenProject) }
+}
+
+@Composable
+private fun MetricCard(label: String, value: String, tint: Color, modifier: Modifier = Modifier) {
+    Card(modifier, colors = CardDefaults.cardColors(containerColor = tint), shape = RoundedCornerShape(18.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(label, color = Muted, style = MaterialTheme.typography.bodySmall)
+            Text(value, color = Ink, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun ProjectsScreen(
+    projects: List<WorkProject>,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onOpenProject: (String) -> Unit,
+    onAddProject: () -> Unit,
+) {
+    Text("Проекты", style = MaterialTheme.typography.headlineSmall, color = Ink, fontWeight = FontWeight.Bold)
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        modifier = Modifier.fillMaxWidth(),
+        label = { Text("Поиск по клиенту, сайту или проекту") },
+        singleLine = true,
+        shape = RoundedCornerShape(14.dp),
+    )
+    Button(onClick = onAddProject, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+        Text("＋  Новый проект")
+    }
+    if (projects.isEmpty()) EmptyState("Ничего не найдено", "Попробуйте изменить запрос или добавьте новый проект.")
+    projects.forEach { ProjectCard(it, onOpenProject) }
+}
+
+@Composable
+private fun ProjectCard(project: WorkProject, onOpenProject: (String) -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable { onOpenProject(project.id) },
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        shape = RoundedCornerShape(18.dp),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(project.title, modifier = Modifier.weight(1f), color = Ink, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
+                StatusPill(project.status)
+            }
+            Text(project.clientName, color = Muted, style = MaterialTheme.typography.bodyMedium)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Стоимость ${formatMoney(project.totalKopecks)}", color = Muted, style = MaterialTheme.typography.bodySmall)
+                Text("Остаток ${formatMoney(project.balanceKopecks)}", color = if (project.balanceKopecks > 0) Amber else Teal, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatusPill(status: WorkStatus) {
+    val tint = if (status == WorkStatus.IN_PROGRESS) PaleTeal else PaleAmber
+    val foreground = if (status == WorkStatus.IN_PROGRESS) Teal else Amber
+    Surface(color = tint, shape = RoundedCornerShape(50)) {
+        Text(status.label, Modifier.padding(horizontal = 10.dp, vertical = 5.dp), color = foreground, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun ProjectDetails(
+    project: WorkProject,
+    payments: List<ProjectPayment>,
+    onBack: () -> Unit,
+    onStatusChange: (WorkStatus) -> Unit,
+    onAddPayment: () -> Unit,
+    onOpenReceipt: (ProjectPayment) -> Unit,
+    onDeletePayment: (String) -> Unit,
+) {
+    var statusMenu by remember(project.id) { mutableStateOf(false) }
+    val context = LocalContext.current
+    TextButton(onClick = onBack) { Text("←  Все проекты") }
+    Text(project.title, style = MaterialTheme.typography.headlineSmall, color = Ink, fontWeight = FontWeight.Bold)
+    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(project.clientName, color = Ink, fontWeight = FontWeight.SemiBold)
+            Text(project.phone, color = Muted)
+            if (project.website.isNotBlank()) {
+                Text(
+                    project.website,
+                    color = Teal,
+                    modifier = Modifier.clickable { openWebsite(context, project.website) },
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Статус: ", color = Muted)
+                Box {
+                    TextButton(onClick = { statusMenu = true }) { Text(project.status.label + "  ▾") }
+                    DropdownMenu(expanded = statusMenu, onDismissRequest = { statusMenu = false }) {
+                        WorkStatus.entries.forEach { status ->
+                            DropdownMenuItem(text = { Text(status.label) }, onClick = { statusMenu = false; onStatusChange(status) })
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            MoneyLine("Стоимость проекта", formatMoney(project.totalKopecks))
+            MoneyLine("Получено", formatMoney(project.paidKopecks))
+            MoneyLine("Осталось оплатить", formatMoney(project.balanceKopecks), emphasize = true)
+            if (project.overpaidKopecks > 0) Text("Переплата: ${formatMoney(project.overpaidKopecks)}", color = Teal, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+    Button(onClick = onAddPayment, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+        Text("＋  Записать оплату")
+    }
+    Text("История оплат", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+    if (payments.isEmpty()) EmptyState("Платежей пока нет", "Добавьте аванс или оплату — остаток пересчитается автоматически.")
+    payments.forEach { payment ->
+        Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp)) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(payment.kind.label, color = Ink, fontWeight = FontWeight.SemiBold)
+                        Text(formatDate(payment.paidAt), color = Muted, style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text(formatMoney(payment.amountKopecks), color = Teal, fontWeight = FontWeight.Bold)
+                }
+                if (payment.note.isNotBlank()) Text(payment.note, color = Muted, style = MaterialTheme.typography.bodySmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (payment.receiptPath.isNotBlank()) {
+                        TextButton(onClick = { onOpenReceipt(payment) }) { Text("PDF-чек · ${payment.receiptName}") }
+                    }
+                    TextButton(onClick = { onDeletePayment(payment.id) }) { Text("Удалить", color = Color(0xFFAD493D)) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MoneyLine(label: String, value: String, emphasize: Boolean = false) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = if (emphasize) Ink else Muted, fontWeight = if (emphasize) FontWeight.SemiBold else FontWeight.Normal)
+        Text(value, color = if (emphasize) Amber else Ink, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun BackupScreen(onCreateBackup: () -> Unit, onRestoreBackup: () -> Unit) {
+    Text("Резервная копия", style = MaterialTheme.typography.headlineSmall, color = Ink, fontWeight = FontWeight.Bold)
+    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(20.dp)) {
+        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Ваши данные остаются на телефоне", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(
+                "После изменений приложение обновляет внутреннюю копию. Для защиты при поломке или замене телефона сохраните ZIP-архив во внутреннюю память телефона, например в «Загрузки». В системном окне не выбирайте облачное хранилище, если копия должна остаться только на устройстве. В архив входят клиенты, проекты, оплаты и PDF-чеки.",
+                color = Muted,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Text("Приложение не имеет разрешения на интернет и не отправляет рабочие данные на сайт.", color = Teal, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+    Button(onClick = onCreateBackup, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+        Text("Сохранить архив на телефон")
+    }
+    OutlinedButton(onClick = onRestoreBackup, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+        Text("Восстановить из ZIP")
+    }
+    Text("При восстановлении выбранный архив заменит текущие записи. Перед этим лучше сохранить отдельную копию.", color = Muted, style = MaterialTheme.typography.bodySmall)
+}
+
+@Composable
+private fun EmptyState(title: String, message: String) {
+    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
+        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(title, fontWeight = FontWeight.SemiBold, color = Ink)
+            Text(message, color = Muted, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+@Composable
+private fun ProjectFormDialog(onDismiss: () -> Unit, onSave: (String, String, String, String, Long?) -> Unit) {
+    var name by remember { mutableStateOf("") }
+    var phone by remember { mutableStateOf("") }
+    var website by remember { mutableStateOf("") }
+    var title by remember { mutableStateOf("") }
+    var amount by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Новый проект") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                FormField(name, { name = it }, "ФИО клиента")
+                FormField(phone, { phone = it }, "Номер телефона", KeyboardType.Phone)
+                FormField(website, { website = it }, "Адрес сайта (если уже есть)")
+                FormField(title, { title = it }, "Название проекта")
+                FormField(amount, { amount = it }, "Стоимость, ₽", KeyboardType.Decimal)
+                Text("Телефон используется, чтобы связывать новые проекты с тем же клиентом.", color = Muted, style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSave(name, phone, website, title, parseMoneyKopecks(amount)) }) { Text("Создать") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } },
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+        modifier = Modifier.fillMaxWidth(0.94f),
+    )
+}
+
+@Composable
+private fun PaymentFormDialog(onDismiss: () -> Unit, receiptName: String, onChoosePdf: () -> Unit, onSave: (String, PaymentKind, String) -> Unit) {
+    var amount by remember { mutableStateOf("") }
+    var note by remember { mutableStateOf("") }
+    var kind by remember { mutableStateOf(PaymentKind.ADVANCE) }
+    var kindMenu by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Новая оплата") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                FormField(amount, { amount = it }, "Сумма, ₽", KeyboardType.Decimal)
+                Box {
+                    OutlinedButton(onClick = { kindMenu = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+                        Text("Тип: ${kind.label}  ▾")
+                    }
+                    DropdownMenu(expanded = kindMenu, onDismissRequest = { kindMenu = false }) {
+                        PaymentKind.entries.forEach { option ->
+                            DropdownMenuItem(text = { Text(option.label) }, onClick = { kind = option; kindMenu = false })
+                        }
+                    }
+                }
+                FormField(note, { note = it }, "Комментарий (необязательно)")
+                OutlinedButton(onClick = onChoosePdf, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+                    Text(if (receiptName.isBlank()) "Прикрепить PDF-чек" else "Выбран PDF: $receiptName")
+                }
+                Text("Чек хранится внутри приложения на этом телефоне.", color = Muted, style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSave(amount, kind, note) }) { Text("Сохранить") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } },
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+        modifier = Modifier.fillMaxWidth(0.94f),
+    )
+}
+
+@Composable
+private fun FormField(value: String, onValueChange: (String) -> Unit, label: String, keyboardType: KeyboardType = KeyboardType.Text) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = Modifier.fillMaxWidth(),
+        label = { Text(label) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+        shape = RoundedCornerShape(12.dp),
+    )
+}
+
+private fun copyPdfIntoPrivateStorage(context: android.content.Context, uri: Uri): Pair<String, String> {
+    val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        var total = 0
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            total += count
+            require(total <= MAX_PDF_BYTES) { "PDF-чек должен быть меньше 25 МБ." }
+            output.write(buffer, 0, count)
+        }
+        output.toByteArray()
+    } ?: throw IllegalStateException("Не удалось открыть выбранный PDF.")
+    require(bytes.size >= 5 && String(bytes, 0, 5, Charsets.US_ASCII) == "%PDF-") { "Выбранный файл не похож на PDF." }
+    val name = displayName(context, uri).ifBlank { "chek.pdf" }.take(120)
+    val directory = File(context.filesDir, "receipts").apply { mkdirs() }
+    val file = File(directory, "${UUID.randomUUID()}.pdf")
+    file.writeBytes(bytes)
+    return "receipts/${file.name}" to name
+}
+
+private fun displayName(context: android.content.Context, uri: Uri): String =
+    context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+        if (cursor.moveToFirst()) cursor.getString(0).orEmpty() else ""
+    }.orEmpty()
+
+private fun openReceipt(
+    context: android.content.Context,
+    relativePath: String,
+    snackbar: SnackbarHostState,
+    scope: kotlinx.coroutines.CoroutineScope,
+) {
+    scope.launch {
+        try {
+            val file = File(context.filesDir, relativePath)
+            require(file.canonicalPath.startsWith(File(context.filesDir, "receipts").canonicalPath + File.separator) && file.isFile)
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+            val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/pdf")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            context.startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            snackbar.showSnackbar("На телефоне нет приложения для просмотра PDF.")
+        } catch (failure: Exception) {
+            snackbar.showSnackbar(failure.message ?: "Не удалось открыть PDF-чек.")
+        }
+    }
+}
+
+private fun openWebsite(context: android.content.Context, value: String) {
+    val normalized = normalizeWebsite(value) ?: return
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(normalized)))
+    } catch (_: Exception) {
+        // The project data stays available even when no browser is installed.
+    }
+}
+
+private fun formatDate(timeMillis: Long): String =
+    SimpleDateFormat("d MMM yyyy", Locale("ru", "RU")).format(Date(timeMillis))
+
+private const val MAX_PDF_BYTES = 25 * 1024 * 1024

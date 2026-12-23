@@ -2,6 +2,7 @@ import { Router } from "express";
 
 import { createProductAnalyticsRouter } from "./features/analytics/product-analytics.routes.js";
 import { createAndroidAppRouter } from "./features/android-app/android-app.routes.js";
+import { createWebUchetApkRouter } from "./features/android-app/web-uchet-app.routes.js";
 import { createAuthRouter } from "./features/auth/auth.routes.js";
 import { createMaxEmailLoginRouter } from "./features/auth/max-email-login.routes.js";
 import { createPasswordResetRouter } from "./features/auth/password-reset.routes.js";
@@ -146,6 +147,7 @@ export const createApiRouter = ({
     router.use(createMaxRouter(database.client));
     router.use(createTelegramRouter(database.client));
     router.use(createAndroidAppRouter(database.client));
+    router.use(createWebUchetApkRouter(database.client));
     router.use(createStaffRouter(database.client));
     router.use(createCustomerAdminRouter(database.client));
     router.use(createCustomerBusinessProfileRouter(database.client));
@@ -215,6 +217,7 @@ export const createApiRouter = ({
         request.path.startsWith("/admin/offers") ||
         request.path.startsWith("/admin/loyalty") ||
         request.path.startsWith("/admin/android-app") ||
+        request.path.startsWith("/admin/web-uchet-app") ||
         request.path.startsWith("/android-app") ||
         request.path.startsWith("/seasonal-theme") ||
         request.path.startsWith("/shop") ||

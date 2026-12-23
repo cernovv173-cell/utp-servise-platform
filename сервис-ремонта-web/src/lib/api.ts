@@ -143,6 +143,17 @@ export type AndroidApkInfo = {
   pendingDeletionCount?: number;
 };
 
+export type WebUchetApkInfo = {
+  state: "available" | "deleted" | "unavailable";
+  fileName: string | null;
+  sizeBytes: number | null;
+  sha256: string | null;
+  versionCode: number | null;
+  versionName: string | null;
+  uploadedAt: string | null;
+  pendingDeletionCount: number;
+};
+
 export type ProductAnalyticsMetricCounts = {
   LOGIN: number;
   REGISTRATION: number;
@@ -2591,6 +2602,38 @@ export const notifyAndroidApkUpdate = (token: string) =>
   }>("/admin/android-app/notify", token, { method: "POST" });
 
 export const getAndroidApkDownloadUrl = () => `${apiBase || "/api"}/android-app/download`;
+
+export const getAdminWebUchetApk = (token: string, signal?: AbortSignal) =>
+  apiRequest<{ apk: WebUchetApkInfo }>("/admin/web-uchet-app", token, { signal });
+
+export const uploadAdminWebUchetApk = (token: string, file: File) =>
+  apiRequest<{ apk: WebUchetApkInfo; cleanupPending: boolean }>("/admin/web-uchet-app", token, {
+    method: "POST",
+    headers: { "Content-Type": "application/vnd.android.package-archive" },
+    body: file,
+  });
+
+export const deleteAdminWebUchetApk = (token: string) =>
+  apiRequest<{ apk: WebUchetApkInfo; cleanupPending: boolean }>("/admin/web-uchet-app", token, {
+    method: "DELETE",
+  });
+
+export const cleanupAdminWebUchetApk = (token: string) =>
+  apiRequest<{ cleanupPending: boolean; pendingDeletionCount: number }>(
+    "/admin/web-uchet-app/cleanup",
+    token,
+    { method: "POST" },
+  );
+
+export const downloadAdminWebUchetApk = async (token: string): Promise<Blob> => {
+  const response = await localizedFetch(`${apiBase || "/api"}/admin/web-uchet-app/download`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!response.ok) {
+    throw new Error(`Не удалось скачать APK ВебУчёта (${response.status}).`);
+  }
+  return response.blob();
+};
 
 export const getAdminProductAnalytics = (token: string, days: number, signal?: AbortSignal) =>
   apiRequest<AdminProductAnalytics>(`/admin/analytics?days=${days}`, token, { signal });

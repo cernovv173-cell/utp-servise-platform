@@ -1,5 +1,6 @@
 import {
   Building2,
+  Calculator,
   FileSpreadsheet,
   FileText,
   Gift,
@@ -31,6 +32,13 @@ const adminTools: Array<{
     title: "Приложение (APK)",
     description: "Android-версия и уведомления клиентов",
     icon: Smartphone,
+    fullAdminOnly: true,
+  },
+  {
+    to: "/admin/web-uchet",
+    title: "ВебУчёт",
+    description: "Локальный учёт проектов и оплат — APK только для полного администратора",
+    icon: Calculator,
     fullAdminOnly: true,
   },
   {

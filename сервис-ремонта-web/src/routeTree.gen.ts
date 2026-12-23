@@ -52,6 +52,7 @@ import { Route as AdminScheduleRouteImport } from './routes/admin.schedule'
 import { Route as AdminSeasonalRouteImport } from './routes/admin.seasonal'
 import { Route as AdminShopOrdersRouteImport } from './routes/admin.shop-orders'
 import { Route as AdminStaffRouteImport } from './routes/admin.staff'
+import { Route as AdminWebUchetRouteImport } from './routes/admin.web-uchet'
 import { Route as GuidesIndexRouteImport } from './routes/guides.index'
 import { Route as GuidesPrepareLaptopRouteImport } from './routes/guides.prepare-laptop'
 import { Route as GuidesThermalPasteRouteImport } from './routes/guides.thermal-paste'
@@ -282,6 +283,11 @@ const AdminStaffRoute = AdminStaffRouteImport.update({
   path: '/staff',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminWebUchetRoute = AdminWebUchetRouteImport.update({
+  id: '/web-uchet',
+  path: '/web-uchet',
+  getParentRoute: () => AdminRoute,
+} as any)
 const GuidesIndexRoute = GuidesIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -399,6 +405,7 @@ export interface FileRoutesByFullPath {
   '/admin/seasonal': typeof AdminSeasonalRoute
   '/admin/shop-orders': typeof AdminShopOrdersRoute
   '/admin/staff': typeof AdminStaffRoute
+  '/admin/web-uchet': typeof AdminWebUchetRoute
   '/guides/prepare-laptop': typeof GuidesPrepareLaptopRoute
   '/guides/thermal-paste': typeof GuidesThermalPasteRoute
   '/guides/what-to-bring': typeof GuidesWhatToBringRoute
@@ -456,6 +463,7 @@ export interface FileRoutesByTo {
   '/admin/seasonal': typeof AdminSeasonalRoute
   '/admin/shop-orders': typeof AdminShopOrdersRoute
   '/admin/staff': typeof AdminStaffRoute
+  '/admin/web-uchet': typeof AdminWebUchetRoute
   '/guides/prepare-laptop': typeof GuidesPrepareLaptopRoute
   '/guides/thermal-paste': typeof GuidesThermalPasteRoute
   '/guides/what-to-bring': typeof GuidesWhatToBringRoute
@@ -516,6 +524,7 @@ export interface FileRoutesById {
   '/admin/seasonal': typeof AdminSeasonalRoute
   '/admin/shop-orders': typeof AdminShopOrdersRoute
   '/admin/staff': typeof AdminStaffRoute
+  '/admin/web-uchet': typeof AdminWebUchetRoute
   '/guides/prepare-laptop': typeof GuidesPrepareLaptopRoute
   '/guides/thermal-paste': typeof GuidesThermalPasteRoute
   '/guides/what-to-bring': typeof GuidesWhatToBringRoute
@@ -577,6 +586,7 @@ export interface FileRouteTypes {
     | '/admin/seasonal'
     | '/admin/shop-orders'
     | '/admin/staff'
+    | '/admin/web-uchet'
     | '/guides/prepare-laptop'
     | '/guides/thermal-paste'
     | '/guides/what-to-bring'
@@ -634,6 +644,7 @@ export interface FileRouteTypes {
     | '/admin/seasonal'
     | '/admin/shop-orders'
     | '/admin/staff'
+    | '/admin/web-uchet'
     | '/guides/prepare-laptop'
     | '/guides/thermal-paste'
     | '/guides/what-to-bring'
@@ -693,6 +704,7 @@ export interface FileRouteTypes {
     | '/admin/seasonal'
     | '/admin/shop-orders'
     | '/admin/staff'
+    | '/admin/web-uchet'
     | '/guides/prepare-laptop'
     | '/guides/thermal-paste'
     | '/guides/what-to-bring'
@@ -1044,6 +1056,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminStaffRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/web-uchet': {
+      id: '/admin/web-uchet'
+      path: '/web-uchet'
+      fullPath: '/admin/web-uchet'
+      preLoaderRoute: typeof AdminWebUchetRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/guides/': {
       id: '/guides/'
       path: '/'
@@ -1174,6 +1193,7 @@ interface AdminRouteChildren {
   AdminSeasonalRoute: typeof AdminSeasonalRoute
   AdminShopOrdersRoute: typeof AdminShopOrdersRoute
   AdminStaffRoute: typeof AdminStaffRoute
+  AdminWebUchetRoute: typeof AdminWebUchetRoute
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
@@ -1193,6 +1213,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminSeasonalRoute: AdminSeasonalRoute,
   AdminShopOrdersRoute: AdminShopOrdersRoute,
   AdminStaffRoute: AdminStaffRoute,
+  AdminWebUchetRoute: AdminWebUchetRoute,
 }
 
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)

@@ -758,3 +758,7 @@ They do not require photos or free-form repair reports. The assigned technician 
 administrator can save the repair and handover checklists; the existing intake permissions remain
 in force. A service-centre order cannot be released until the required intake, work, and handover
 checklists are complete. The Web and Android documents print the saved checklist marks.
+
+## Personal offline app APK
+
+The separate `ВебУчёт` Android app stores its client, project, payment, and receipt records locally and does not use this API. The API stores only its installable APK, using the existing project object storage and `app_settings` row `web_uchet_android_apk`; no schema migration is required. Full administrators alone can read APK metadata, upload a newer version, download, or remove the APK through `/admin/web-uchet-app`. The upload is checked for Android package `ru.utp.webuchet` and a version code newer than the currently available copy. This APK-management feature does not receive or back up the personal app's records.
