@@ -83,6 +83,7 @@ import ru.utp.webuchet.data.ProjectLink
 import ru.utp.webuchet.data.ProjectPayment
 import ru.utp.webuchet.data.ProjectReminders
 import ru.utp.webuchet.data.ProjectTask
+import ru.utp.webuchet.data.UpdateSessionStore
 import ru.utp.webuchet.data.WorkProject
 import ru.utp.webuchet.data.WorkStatus
 import ru.utp.webuchet.data.formatMoney
@@ -110,6 +111,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val database = LocalDatabase(this)
         val backupManager = LocalBackupManager(this)
+        val updateSessionStore = UpdateSessionStore(this)
         setContent {
             MaterialTheme(
                 colorScheme = lightColorScheme(
@@ -124,7 +126,7 @@ class MainActivity : ComponentActivity() {
                 ),
             ) {
                 Surface(modifier = Modifier.fillMaxSize(), color = Canvas) {
-                    WebUchetApp(database, backupManager)
+                    WebUchetApp(database, backupManager, updateSessionStore)
                 }
             }
         }
@@ -154,7 +156,11 @@ private enum class MainTab(val label: String, val mark: String) {
 }
 
 @Composable
-private fun WebUchetApp(database: LocalDatabase, backupManager: LocalBackupManager) {
+private fun WebUchetApp(
+    database: LocalDatabase,
+    backupManager: LocalBackupManager,
+    updateSessionStore: UpdateSessionStore,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
@@ -306,6 +312,10 @@ private fun WebUchetApp(database: LocalDatabase, backupManager: LocalBackupManag
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             AppHeader()
+            AppUpdateFeature(
+                sessionStore = updateSessionStore,
+                visible = currentTab == MainTab.BACKUP,
+            )
             when {
                 selectedProjectId != null && selectedProject != null -> {
                     ProjectDetails(
@@ -899,14 +909,14 @@ private fun BackupScreen(onCreateBackup: () -> Unit, onRestoreBackup: () -> Unit
     Text("Резервная копия", style = MaterialTheme.typography.headlineSmall, color = Ink, fontWeight = FontWeight.Bold)
     Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(20.dp)) {
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Приложение остаётся офлайн", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text("Рабочие данные остаются на телефоне", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text(
-                "После изменений приложение обновляет внутреннюю копию на телефоне. Чтобы защититься от потери или поломки устройства, создайте переносимый зашифрованный файл .wubak. Его можно сохранить на телефон или вручную загрузить в закрытый раздел сайта для полного администратора.",
+                "Клиенты, проекты, оплаты и чеки не синхронизируются с сайтом. Сайт используется только для проверки и загрузки обновления приложения после входа администратора; резервную копию .wubak вы по-прежнему создаёте и переносите вручную.",
                 color = Muted,
                 style = MaterialTheme.typography.bodyMedium,
             )
             Text(
-                "Рабочие данные автоматически никуда не отправляются. Для копии задаётся парольная фраза; сайт хранит только зашифрованный файл. Не теряйте фразу: без неё восстановление невозможно.",
+                "Для резервной копии задаётся отдельная парольная фраза; сайт хранит только зашифрованный файл. Не теряйте фразу: без неё восстановление невозможно.",
                 color = Teal,
                 style = MaterialTheme.typography.bodySmall,
             )
