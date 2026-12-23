@@ -35,6 +35,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import ru.utp.webuchet.data.ProjectAttachment
 import ru.utp.webuchet.data.ProjectExpense
 import ru.utp.webuchet.data.ProjectLink
 import ru.utp.webuchet.data.ProjectTask
@@ -251,6 +252,80 @@ private fun ExpenseDialog(onDismiss: () -> Unit, onSave: (String, Long) -> Unit)
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } },
     )
+}
+
+@Composable
+fun ClientQuickActionsCard(
+    hasAddress: Boolean,
+    onCall: () -> Unit,
+    onMessage: () -> Unit,
+    onCopyPhone: () -> Unit,
+    onOpenMap: () -> Unit,
+    onCopyAddress: () -> Unit,
+) {
+    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Быстрые действия", color = WorkspaceInk, fontWeight = FontWeight.SemiBold)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = onCall, modifier = Modifier.weight(1f)) { Text("Позвонить") }
+                OutlinedButton(onClick = onMessage, modifier = Modifier.weight(1f)) { Text("Сообщение") }
+            }
+            OutlinedButton(onClick = onCopyPhone, modifier = Modifier.fillMaxWidth()) { Text("Скопировать телефон") }
+            if (hasAddress) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = onOpenMap, modifier = Modifier.weight(1f)) { Text("На карте") }
+                    OutlinedButton(onClick = onCopyAddress, modifier = Modifier.weight(1f)) { Text("Скопировать адрес") }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ProjectAttachmentsCard(
+    attachments: List<ProjectAttachment>,
+    onAdd: () -> Unit,
+    onOpen: (ProjectAttachment) -> Unit,
+    onDelete: (ProjectAttachment) -> Unit,
+) {
+    var deleteTarget by remember { mutableStateOf<ProjectAttachment?>(null) }
+    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text("Файлы и фото", color = WorkspaceInk, fontWeight = FontWeight.SemiBold)
+            Text("PDF и изображения хранятся внутри приложения на этом устройстве.", color = WorkspaceMuted, style = MaterialTheme.typography.bodySmall)
+            if (attachments.isEmpty()) Text("Прикрепите договор, чек, скриншот или фото по проекту.", color = WorkspaceMuted, style = MaterialTheme.typography.bodySmall)
+            attachments.forEach { attachment ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(attachment.displayName, color = WorkspaceInk, fontWeight = FontWeight.Medium)
+                        Text("${if (attachment.mimeType == "application/pdf") "PDF" else "Фото"} · ${formatAttachmentSize(attachment.sizeBytes)}", color = WorkspaceMuted, style = MaterialTheme.typography.bodySmall)
+                    }
+                    TextButton(onClick = { onOpen(attachment) }) { Text("Открыть") }
+                    TextButton(onClick = { deleteTarget = attachment }) { Text("Удалить", color = WorkspaceRed) }
+                }
+            }
+            OutlinedButton(onClick = onAdd, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
+                Text("＋  Добавить PDF или фото")
+            }
+        }
+    }
+    deleteTarget?.let { attachment ->
+        AlertDialog(
+            onDismissRequest = { deleteTarget = null },
+            title = { Text("Удалить файл проекта?") },
+            text = { Text("«${attachment.displayName}» будет удалён с этого телефона.") },
+            confirmButton = {
+                TextButton(onClick = { deleteTarget = null; onDelete(attachment) }) { Text("Удалить", color = WorkspaceRed) }
+            },
+            dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("Отмена") } },
+        )
+    }
+}
+
+private fun formatAttachmentSize(bytes: Long): String = when {
+    bytes < 1024L -> "$bytes Б"
+    bytes < 1024L * 1024L -> "${bytes / 1024L} КБ"
+    else -> String.format(Locale("ru", "RU"), "%.1f МБ", bytes / (1024.0 * 1024.0))
 }
 
 @Composable

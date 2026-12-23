@@ -3,6 +3,7 @@ package ru.utp.webuchet.data
 import org.json.JSONObject
 import ru.utp.webuchet.BuildConfig
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
 import java.net.URL
@@ -16,6 +17,12 @@ internal data class RemoteAppUpdate(
     val sha256: String,
 )
 
+internal data class UploadedEncryptedBackup(
+    val id: String,
+    val sizeBytes: Long,
+    val sha256: String,
+)
+
 internal class WebUchetUpdateException(
     val statusCode: Int?,
     override val message: String,
@@ -23,14 +30,20 @@ internal class WebUchetUpdateException(
 ) : IOException(message, cause) {
     val isAuthenticationRejected: Boolean
         get() = statusCode == 401 || statusCode == 403
+
+    val isRetryable: Boolean
+        get() = statusCode == null || statusCode in setOf(408, 425, 429) || statusCode >= 500
 }
 
 internal object WebUchetUpdateClient {
     private const val API_BASE_URL = "https://610ebc12-f799-5493-b3c4-7a08382e538c.projects.amazi.pro/api"
     private const val CONNECT_TIMEOUT_MS = 15_000
     private const val READ_TIMEOUT_MS = 30_000
+    private const val BACKUP_UPLOAD_READ_TIMEOUT_MS = 120_000
     private const val MAX_APK_BYTES = 100L * 1024 * 1024
+    private const val MAX_BACKUP_BYTES = 110L * 1024 * 1024
     private const val APK_CONTENT_TYPE = "application/vnd.android.package-archive"
+    private const val BACKUP_CONTENT_TYPE = "application/vnd.webuchet.backup"
 
     fun loginFullAdministrator(identifier: String, password: String): String {
         if (identifier.isBlank() || password.isBlank()) {
@@ -143,6 +156,69 @@ internal object WebUchetUpdateClient {
             throw WebUchetUpdateException(null, "Не удалось скачать APK. Проверьте подключение к сайту.", failure)
         } finally {
             temporaryFile.delete()
+            connection.disconnect()
+        }
+    }
+
+    fun uploadEncryptedBackup(token: String, file: File): UploadedEncryptedBackup {
+        if (!file.isFile || file.length() !in 1..MAX_BACKUP_BYTES) {
+            throw WebUchetUpdateException(null, "Не удалось подготовить зашифрованную копию для загрузки.")
+        }
+        val connection = newConnection("/admin/web-uchet-backups", method = "POST", token = token)
+        connection.readTimeout = BACKUP_UPLOAD_READ_TIMEOUT_MS
+        connection.doOutput = true
+        connection.setRequestProperty("Content-Type", BACKUP_CONTENT_TYPE)
+        connection.setRequestProperty("Accept", "application/json")
+        connection.setFixedLengthStreamingMode(file.length())
+        try {
+            val digest = MessageDigest.getInstance("SHA-256")
+            var bytesWritten = 0L
+            FileInputStream(file).use { input ->
+                connection.outputStream.use { output ->
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        bytesWritten += count
+                        if (bytesWritten > MAX_BACKUP_BYTES || bytesWritten > file.length()) {
+                            throw WebUchetUpdateException(null, "Резервная копия превышает допустимый размер.")
+                        }
+                        digest.update(buffer, 0, count)
+                        output.write(buffer, 0, count)
+                    }
+                }
+            }
+            if (bytesWritten != file.length()) {
+                throw WebUchetUpdateException(null, "Зашифрованная копия отправлена не полностью.")
+            }
+            val expectedSha256 = digest.digest().toLowerHex()
+            val status = connection.responseCode
+            val responseStream = if (status in 200..299) connection.inputStream else connection.errorStream
+            val responseText = responseStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            if (status !in 200..299) {
+                throw WebUchetUpdateException(status, errorMessage(responseText, status))
+            }
+            val response = try {
+                JSONObject(responseText)
+            } catch (failure: Exception) {
+                throw WebUchetUpdateException(null, "Сайт не подтвердил сохранение резервной копии.", failure)
+            }
+            val backups = response.optJSONObject("backups")?.optJSONArray("backups")
+                ?: throw WebUchetUpdateException(null, "Сайт не подтвердил сохранение резервной копии.")
+            val saved = (0 until backups.length())
+                .mapNotNull { index -> backups.optJSONObject(index) }
+                .firstOrNull { it.optLong("sizeBytes", -1L) == bytesWritten && it.optString("sha256") == expectedSha256 }
+                ?: throw WebUchetUpdateException(null, "Проверка загруженной копии на сайте не пройдена.")
+            val backupId = saved.optString("id")
+            if (backupId.isBlank()) {
+                throw WebUchetUpdateException(null, "Сайт вернул некорректный идентификатор резервной копии.")
+            }
+            return UploadedEncryptedBackup(backupId, bytesWritten, expectedSha256)
+        } catch (failure: WebUchetUpdateException) {
+            throw failure
+        } catch (failure: Exception) {
+            throw WebUchetUpdateException(null, "Не удалось загрузить зашифрованную копию. Проверьте подключение к сайту.", failure)
+        } finally {
             connection.disconnect()
         }
     }

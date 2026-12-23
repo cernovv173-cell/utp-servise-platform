@@ -26,7 +26,7 @@ object ProjectReminders {
 
     fun schedule(context: Context, project: WorkProject) {
         cancel(context, project.id)
-        if (project.status != WorkStatus.IN_PROGRESS) return
+        if (!project.status.isActive) return
 
         val now = System.currentTimeMillis()
         val deadlineAt = project.deadlineAt?.let(::deadlineReminderTime)?.takeIf { it > now }
@@ -53,7 +53,7 @@ object ProjectReminders {
     }
 
     fun hasUpcomingReminder(project: WorkProject, now: Long = System.currentTimeMillis()): Boolean {
-        if (project.status != WorkStatus.IN_PROGRESS) return false
+        if (!project.status.isActive) return false
         val deadlineAt = project.deadlineAt?.let(::deadlineReminderTime)
         return listOfNotNull(deadlineAt, project.nextActionAt).any { it > now }
     }

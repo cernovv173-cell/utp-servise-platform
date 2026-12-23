@@ -3,8 +3,18 @@ package ru.utp.webuchet.data
 import java.util.Locale
 
 enum class WorkStatus(val label: String) {
-    IN_PROGRESS("В работе"),
-    COMPLETED("Готов"),
+    ACCEPTED("Принят в работу"),
+    REVISION("На доработке"),
+    COMPLETED("Готово");
+
+    val isActive: Boolean get() = this != COMPLETED
+}
+
+/** Supports older database and backup values written before workflow statuses were introduced. */
+fun parseWorkStatus(value: String): WorkStatus = when (value) {
+    "IN_PROGRESS" -> WorkStatus.ACCEPTED
+    "COMPLETED" -> WorkStatus.COMPLETED
+    else -> WorkStatus.valueOf(value)
 }
 
 enum class PaymentKind(val label: String) {
@@ -19,6 +29,7 @@ data class WorkProject(
     val clientName: String,
     val phone: String,
     val website: String,
+    val clientAddress: String,
     val title: String,
     val totalKopecks: Long,
     val paidKopecks: Long,
@@ -48,7 +59,7 @@ data class WorkProject(
             set(java.util.Calendar.MILLISECOND, 0)
             add(java.util.Calendar.DAY_OF_MONTH, 1)
         }.timeInMillis
-        return status == WorkStatus.IN_PROGRESS && now >= endOfDeadlineDay
+        return status.isActive && now >= endOfDeadlineDay
     }
 }
 
@@ -70,6 +81,14 @@ data class ClientRecord(
     val phoneKey: String,
     val website: String,
     val createdAt: Long,
+    val address: String = "",
+    val regRuLogin: String = "",
+    val regRuPassword: String = "",
+)
+
+data class ClientCredentials(
+    val regRuLogin: String = "",
+    val regRuPassword: String = "",
 )
 
 data class ProjectRecord(
@@ -120,6 +139,16 @@ data class ProjectLink(
     val createdAt: Long,
 )
 
+data class ProjectAttachment(
+    val id: String,
+    val projectId: String,
+    val displayName: String,
+    val relativePath: String,
+    val mimeType: String,
+    val sizeBytes: Long,
+    val createdAt: Long,
+)
+
 data class MonthlyCashSummary(
     val receivedKopecks: Long,
     val expensesKopecks: Long,
@@ -134,6 +163,7 @@ data class WorkspaceSnapshot(
     val expenses: List<ProjectExpense> = emptyList(),
     val tasks: List<ProjectTask> = emptyList(),
     val links: List<ProjectLink> = emptyList(),
+    val attachments: List<ProjectAttachment> = emptyList(),
 )
 
 fun formatMoney(kopecks: Long): String {

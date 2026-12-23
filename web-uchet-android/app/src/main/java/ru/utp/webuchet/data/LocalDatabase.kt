@@ -8,6 +8,8 @@ import java.util.Calendar
 import java.util.UUID
 
 class LocalDatabase(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME, null, DATABASE_VERSION) {
+    private val credentialCipher = ClientCredentialCipher()
+
     override fun onConfigure(db: SQLiteDatabase) {
         super.onConfigure(db)
         db.setForeignKeyConstraintsEnabled(true)
@@ -21,7 +23,10 @@ class LocalDatabase(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME,
                 phone TEXT NOT NULL,
                 phone_key TEXT NOT NULL UNIQUE,
                 website TEXT NOT NULL DEFAULT '',
-                created_at INTEGER NOT NULL
+                created_at INTEGER NOT NULL,
+                address TEXT NOT NULL DEFAULT '',
+                reg_ru_login_enc TEXT NOT NULL DEFAULT '',
+                reg_ru_password_enc TEXT NOT NULL DEFAULT ''
             )""".trimIndent()
         )
         db.execSQL(
@@ -31,6 +36,7 @@ class LocalDatabase(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME,
                 title TEXT NOT NULL,
                 total_kopecks INTEGER NOT NULL CHECK(total_kopecks > 0),
                 status TEXT NOT NULL CHECK(status IN ('IN_PROGRESS', 'COMPLETED')),
+                workflow_status TEXT NOT NULL DEFAULT 'ACCEPTED',
                 created_at INTEGER NOT NULL,
                 deadline_at INTEGER,
                 next_action TEXT NOT NULL DEFAULT '',
@@ -51,6 +57,7 @@ class LocalDatabase(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME,
             )""".trimIndent()
         )
         createProjectExtrasTables(db)
+        createProjectAttachmentsTable(db)
         db.execSQL("CREATE INDEX idx_projects_created ON projects(created_at DESC)")
         db.execSQL("CREATE INDEX idx_payments_project ON payments(project_id, paid_at DESC)")
         db.execSQL("CREATE INDEX idx_project_expenses_project ON project_expenses(project_id, spent_at DESC)")
@@ -69,6 +76,30 @@ class LocalDatabase(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME,
             db.execSQL("CREATE INDEX idx_project_tasks_project ON project_tasks(project_id, completed, created_at DESC)")
             db.execSQL("CREATE INDEX idx_project_links_project ON project_links(project_id, created_at DESC)")
         }
+        if (oldVersion < 3) {
+            db.execSQL("ALTER TABLE clients ADD COLUMN address TEXT NOT NULL DEFAULT ''")
+        }
+        if (oldVersion < 4) {
+            db.execSQL("ALTER TABLE projects ADD COLUMN workflow_status TEXT NOT NULL DEFAULT 'ACCEPTED'")
+            db.execSQL("ALTER TABLE clients ADD COLUMN reg_ru_login_enc TEXT NOT NULL DEFAULT ''")
+            db.execSQL("ALTER TABLE clients ADD COLUMN reg_ru_password_enc TEXT NOT NULL DEFAULT ''")
+        }
+        if (oldVersion < 5) createProjectAttachmentsTable(db)
+    }
+
+    private fun createProjectAttachmentsTable(db: SQLiteDatabase) {
+        db.execSQL(
+            """CREATE TABLE project_attachments (
+                id TEXT PRIMARY KEY NOT NULL,
+                project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+                display_name TEXT NOT NULL,
+                relative_path TEXT NOT NULL,
+                mime_type TEXT NOT NULL,
+                size_bytes INTEGER NOT NULL CHECK(size_bytes > 0),
+                created_at INTEGER NOT NULL
+            )""".trimIndent()
+        )
+        db.execSQL("CREATE INDEX idx_project_attachments_project ON project_attachments(project_id, created_at DESC)")
     }
 
     private fun createProjectExtrasTables(db: SQLiteDatabase) {
@@ -104,10 +135,10 @@ class LocalDatabase(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME,
     fun listProjects(): List<WorkProject> {
         val result = mutableListOf<WorkProject>()
         readableDatabase.rawQuery(
-            """SELECT p.id, c.id, c.name, c.phone, c.website, p.title, p.total_kopecks,
+            """SELECT p.id, c.id, c.name, c.phone, c.website, c.address, p.title, p.total_kopecks,
                 COALESCE((SELECT SUM(pay.amount_kopecks) FROM payments pay WHERE pay.project_id = p.id), 0),
                 COALESCE((SELECT SUM(exp.amount_kopecks) FROM project_expenses exp WHERE exp.project_id = p.id), 0),
-                p.status, p.created_at, p.deadline_at, p.next_action, p.next_action_at, p.notes
+                p.status, p.workflow_status, p.created_at, p.deadline_at, p.next_action, p.next_action_at, p.notes
             FROM projects p
             JOIN clients c ON c.id = p.client_id
             ORDER BY p.created_at DESC""".trimIndent(),
@@ -120,16 +151,17 @@ class LocalDatabase(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME,
                     clientName = cursor.getString(2),
                     phone = cursor.getString(3),
                     website = cursor.getString(4),
-                    title = cursor.getString(5),
-                    totalKopecks = cursor.getLong(6),
-                    paidKopecks = cursor.getLong(7),
-                    expensesKopecks = cursor.getLong(8),
-                    status = WorkStatus.valueOf(cursor.getString(9)),
-                    createdAt = cursor.getLong(10),
-                    deadlineAt = if (cursor.isNull(11)) null else cursor.getLong(11),
-                    nextAction = cursor.getString(12),
-                    nextActionAt = if (cursor.isNull(13)) null else cursor.getLong(13),
-                    notes = cursor.getString(14),
+                    clientAddress = cursor.getString(5),
+                    title = cursor.getString(6),
+                    totalKopecks = cursor.getLong(7),
+                    paidKopecks = cursor.getLong(8),
+                    expensesKopecks = cursor.getLong(9),
+                    status = if (cursor.getString(10) == "COMPLETED") WorkStatus.COMPLETED else parseWorkStatus(cursor.getString(11)),
+                    createdAt = cursor.getLong(12),
+                    deadlineAt = if (cursor.isNull(13)) null else cursor.getLong(13),
+                    nextAction = cursor.getString(14),
+                    nextActionAt = if (cursor.isNull(15)) null else cursor.getLong(15),
+                    notes = cursor.getString(16),
                 )
             }
         }
@@ -169,8 +201,12 @@ class LocalDatabase(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME,
         clientName: String,
         phone: String,
         website: String,
+        address: String,
+        regRuLogin: String,
+        regRuPassword: String,
         title: String,
         totalKopecks: Long,
+        initialTasks: List<String> = emptyList(),
     ): String {
         val db = writableDatabase
         val now = System.currentTimeMillis()
@@ -187,6 +223,9 @@ class LocalDatabase(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME,
                         put("name", clientName.trim())
                         put("phone", phone.trim())
                         if (website.isNotBlank()) put("website", website.trim())
+                        if (address.isNotBlank()) put("address", address.trim())
+                        if (regRuLogin.isNotBlank()) put("reg_ru_login_enc", credentialCipher.encrypt(regRuLogin.trim()))
+                        if (regRuPassword.isNotBlank()) put("reg_ru_password_enc", credentialCipher.encrypt(regRuPassword))
                     }
                     db.update("clients", update, "id = ?", arrayOf(id))
                     id
@@ -199,6 +238,9 @@ class LocalDatabase(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME,
                         put("phone_key", phoneKey)
                         put("website", website.trim())
                         put("created_at", now)
+                        put("address", address.trim())
+                        put("reg_ru_login_enc", credentialCipher.encrypt(regRuLogin.trim()))
+                        put("reg_ru_password_enc", credentialCipher.encrypt(regRuPassword))
                     }
                     db.insertOrThrow("clients", null, values)
                     newId
@@ -209,10 +251,20 @@ class LocalDatabase(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME,
                 put("client_id", clientId)
                 put("title", title.trim())
                 put("total_kopecks", totalKopecks)
-                put("status", WorkStatus.IN_PROGRESS.name)
+                put("status", "IN_PROGRESS")
+                put("workflow_status", WorkStatus.ACCEPTED.name)
                 put("created_at", now)
             }
             db.insertOrThrow("projects", null, project)
+            initialTasks.map(String::trim).filter(String::isNotBlank).distinct().forEach { taskTitle ->
+                db.insertOrThrow("project_tasks", null, ContentValues().apply {
+                    put("id", UUID.randomUUID().toString())
+                    put("project_id", projectId)
+                    put("title", taskTitle.take(160))
+                    put("completed", 0)
+                    put("created_at", now)
+                })
+            }
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
@@ -223,9 +275,40 @@ class LocalDatabase(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME,
     fun setProjectStatus(projectId: String, status: WorkStatus) {
         writableDatabase.update(
             "projects",
-            ContentValues().apply { put("status", status.name) },
+            ContentValues().apply {
+                put("status", if (status == WorkStatus.COMPLETED) "COMPLETED" else "IN_PROGRESS")
+                put("workflow_status", status.name)
+            },
             "id = ?",
             arrayOf(projectId),
+        )
+    }
+
+    fun getClientCredentials(clientId: String): ClientCredentials? = readableDatabase.query(
+        "clients",
+        arrayOf("reg_ru_login_enc", "reg_ru_password_enc"),
+        "id = ?",
+        arrayOf(clientId),
+        null,
+        null,
+        null,
+    ).use { cursor ->
+        if (!cursor.moveToFirst()) return@use null
+        ClientCredentials(
+            regRuLogin = credentialCipher.decrypt(cursor.getString(0)),
+            regRuPassword = credentialCipher.decrypt(cursor.getString(1)),
+        )
+    }
+
+    fun saveClientCredentials(clientId: String, regRuLogin: String, regRuPassword: String) {
+        writableDatabase.update(
+            "clients",
+            ContentValues().apply {
+                put("reg_ru_login_enc", credentialCipher.encrypt(regRuLogin.trim()))
+                put("reg_ru_password_enc", credentialCipher.encrypt(regRuPassword))
+            },
+            "id = ?",
+            arrayOf(clientId),
         )
     }
 
@@ -363,6 +446,49 @@ class LocalDatabase(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME,
         writableDatabase.delete("project_links", "id = ?", arrayOf(linkId))
     }
 
+    fun listProjectAttachments(projectId: String): List<ProjectAttachment> {
+        val result = mutableListOf<ProjectAttachment>()
+        readableDatabase.query(
+            "project_attachments",
+            arrayOf("id", "project_id", "display_name", "relative_path", "mime_type", "size_bytes", "created_at"),
+            "project_id = ?",
+            arrayOf(projectId),
+            null,
+            null,
+            "created_at DESC, rowid DESC",
+        ).use { cursor ->
+            while (cursor.moveToNext()) result += ProjectAttachment(
+                cursor.getString(0), cursor.getString(1), cursor.getString(2), cursor.getString(3),
+                cursor.getString(4), cursor.getLong(5), cursor.getLong(6),
+            )
+        }
+        return result
+    }
+
+    fun addProjectAttachment(attachment: ProjectAttachment) {
+        writableDatabase.insertOrThrow(
+            "project_attachments",
+            null,
+            ContentValues().apply {
+                put("id", attachment.id)
+                put("project_id", attachment.projectId)
+                put("display_name", attachment.displayName)
+                put("relative_path", attachment.relativePath)
+                put("mime_type", attachment.mimeType)
+                put("size_bytes", attachment.sizeBytes)
+                put("created_at", attachment.createdAt)
+            },
+        )
+    }
+
+    fun deleteProjectAttachment(attachmentId: String): String? {
+        val path = readableDatabase.query(
+            "project_attachments", arrayOf("relative_path"), "id = ?", arrayOf(attachmentId), null, null, null,
+        ).use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+        writableDatabase.delete("project_attachments", "id = ?", arrayOf(attachmentId))
+        return path
+    }
+
     fun currentMonthCashSummary(): MonthlyCashSummary {
         val start = Calendar.getInstance().apply {
             set(Calendar.DAY_OF_MONTH, 1)
@@ -430,22 +556,31 @@ class LocalDatabase(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME,
     fun snapshot(): WorkspaceSnapshot {
         val db = readableDatabase
         val clients = mutableListOf<ClientRecord>()
-        db.query("clients", arrayOf("id", "name", "phone", "phone_key", "website", "created_at"), null, null, null, null, "created_at").use { cursor ->
+        db.query(
+            "clients",
+            arrayOf("id", "name", "phone", "phone_key", "website", "created_at", "address", "reg_ru_login_enc", "reg_ru_password_enc"),
+            null, null, null, null, "created_at",
+        ).use { cursor ->
             while (cursor.moveToNext()) clients += ClientRecord(
-                cursor.getString(0), cursor.getString(1), cursor.getString(2), cursor.getString(3), cursor.getString(4), cursor.getLong(5)
+                id = cursor.getString(0), name = cursor.getString(1), phone = cursor.getString(2),
+                phoneKey = cursor.getString(3), website = cursor.getString(4), createdAt = cursor.getLong(5),
+                address = cursor.getString(6), regRuLogin = credentialCipher.decrypt(cursor.getString(7)),
+                regRuPassword = credentialCipher.decrypt(cursor.getString(8)),
             )
         }
         val projects = mutableListOf<ProjectRecord>()
         db.query(
             "projects",
-            arrayOf("id", "client_id", "title", "total_kopecks", "status", "created_at", "deadline_at", "next_action", "next_action_at", "notes"),
+            arrayOf("id", "client_id", "title", "total_kopecks", "status", "workflow_status", "created_at", "deadline_at", "next_action", "next_action_at", "notes"),
             null, null, null, null, "created_at",
         ).use { cursor ->
             while (cursor.moveToNext()) projects += ProjectRecord(
                 id = cursor.getString(0), clientId = cursor.getString(1), title = cursor.getString(2),
-                totalKopecks = cursor.getLong(3), status = WorkStatus.valueOf(cursor.getString(4)), createdAt = cursor.getLong(5),
-                deadlineAt = if (cursor.isNull(6)) null else cursor.getLong(6), nextAction = cursor.getString(7),
-                nextActionAt = if (cursor.isNull(8)) null else cursor.getLong(8), notes = cursor.getString(9),
+                totalKopecks = cursor.getLong(3),
+                status = if (cursor.getString(4) == "COMPLETED") WorkStatus.COMPLETED else parseWorkStatus(cursor.getString(5)),
+                createdAt = cursor.getLong(6),
+                deadlineAt = if (cursor.isNull(7)) null else cursor.getLong(7), nextAction = cursor.getString(8),
+                nextActionAt = if (cursor.isNull(9)) null else cursor.getLong(9), notes = cursor.getString(10),
             )
         }
         val payments = mutableListOf<PaymentRecord>()
@@ -472,7 +607,14 @@ class LocalDatabase(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME,
                 cursor.getString(0), cursor.getString(1), cursor.getString(2), cursor.getString(3), cursor.getLong(4),
             )
         }
-        return WorkspaceSnapshot(clients, projects, payments, expenses, tasks, links)
+        val attachments = mutableListOf<ProjectAttachment>()
+        db.query("project_attachments", arrayOf("id", "project_id", "display_name", "relative_path", "mime_type", "size_bytes", "created_at"), null, null, null, null, "created_at").use { cursor ->
+            while (cursor.moveToNext()) attachments += ProjectAttachment(
+                cursor.getString(0), cursor.getString(1), cursor.getString(2), cursor.getString(3),
+                cursor.getString(4), cursor.getLong(5), cursor.getLong(6),
+            )
+        }
+        return WorkspaceSnapshot(clients, projects, payments, expenses, tasks, links, attachments)
     }
 
     fun replaceAll(snapshot: WorkspaceSnapshot, payments: List<PaymentRecord>) {
@@ -483,18 +625,24 @@ class LocalDatabase(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME,
             db.delete("project_expenses", null, null)
             db.delete("project_tasks", null, null)
             db.delete("project_links", null, null)
+            db.delete("project_attachments", null, null)
             db.delete("projects", null, null)
             db.delete("clients", null, null)
             snapshot.clients.forEach { client ->
                 db.insertOrThrow("clients", null, ContentValues().apply {
                     put("id", client.id); put("name", client.name); put("phone", client.phone)
                     put("phone_key", client.phoneKey); put("website", client.website); put("created_at", client.createdAt)
+                    put("address", client.address)
+                    put("reg_ru_login_enc", credentialCipher.encrypt(client.regRuLogin))
+                    put("reg_ru_password_enc", credentialCipher.encrypt(client.regRuPassword))
                 })
             }
             snapshot.projects.forEach { project ->
                 db.insertOrThrow("projects", null, ContentValues().apply {
                     put("id", project.id); put("client_id", project.clientId); put("title", project.title)
-                    put("total_kopecks", project.totalKopecks); put("status", project.status.name); put("created_at", project.createdAt)
+                    put("total_kopecks", project.totalKopecks)
+                    put("status", if (project.status == WorkStatus.COMPLETED) "COMPLETED" else "IN_PROGRESS")
+                    put("workflow_status", project.status.name); put("created_at", project.createdAt)
                     if (project.deadlineAt == null) putNull("deadline_at") else put("deadline_at", project.deadlineAt)
                     put("next_action", project.nextAction); if (project.nextActionAt == null) putNull("next_action_at") else put("next_action_at", project.nextActionAt)
                     put("notes", project.notes)
@@ -525,6 +673,13 @@ class LocalDatabase(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME,
                     put("url", link.url); put("created_at", link.createdAt)
                 })
             }
+            snapshot.attachments.forEach { attachment ->
+                db.insertOrThrow("project_attachments", null, ContentValues().apply {
+                    put("id", attachment.id); put("project_id", attachment.projectId); put("display_name", attachment.displayName)
+                    put("relative_path", attachment.relativePath); put("mime_type", attachment.mimeType)
+                    put("size_bytes", attachment.sizeBytes); put("created_at", attachment.createdAt)
+                })
+            }
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
@@ -533,6 +688,6 @@ class LocalDatabase(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME,
 
     companion object {
         private const val DATABASE_NAME = "web_uchet_local.db"
-        private const val DATABASE_VERSION = 2
+        private const val DATABASE_VERSION = 5
     }
 }

@@ -54,6 +54,7 @@ private const val APK_CONTENT_TYPE = "application/vnd.android.package-archive"
 internal fun AppUpdateFeature(
     sessionStore: UpdateSessionStore,
     visible: Boolean,
+    onSessionChanged: (Boolean) -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -75,6 +76,7 @@ internal fun AppUpdateFeature(
         if (updateFailure?.isAuthenticationRejected == true) {
             sessionStore.clear()
             token = null
+            onSessionChanged(false)
         }
         statusIsError = true
         statusMessage = failure.message?.takeIf { it.isNotBlank() } ?: defaultMessage
@@ -208,7 +210,7 @@ internal fun AppUpdateFeature(
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        "После входа приложение автоматически проверяет на сайте только номер версии и наличие APK. Данные клиентов, проектов, оплат и чеков остаются на телефоне и не отправляются.",
+                        "Данные клиентов, проектов, оплат и чеков остаются на телефоне. Если отдельно включить автокопирование, на OneDash отправляется только зашифрованный файл .wubak; парольная фраза не отправляется. Сайт также проверяет наличие обновлений APK.",
                         style = MaterialTheme.typography.bodyMedium,
                     )
 
@@ -254,6 +256,7 @@ internal fun AppUpdateFeature(
                                             runCatching { sessionStore.saveToken(newToken) }
                                                 .onSuccess {
                                                     token = newToken
+                                                    onSessionChanged(true)
                                                     statusIsError = false
                                                     statusMessage = "Вы вошли. Проверяем наличие обновлений…"
                                                 }
@@ -309,6 +312,7 @@ internal fun AppUpdateFeature(
                                     update = null
                                     showUpdatePrompt = false
                                     sessionStore.clear()
+                                    onSessionChanged(false)
                                     statusMessage = "Сессия обновлений удалена с телефона."
                                     statusIsError = false
                                     if (oldToken != null) {

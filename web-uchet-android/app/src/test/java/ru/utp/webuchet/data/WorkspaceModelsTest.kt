@@ -39,6 +39,28 @@ class WorkspaceModelsTest {
     }
 
     @Test
+    fun projectsOnRevisionRemainActiveForDeadlineTracking() {
+        val project = project(deadlineAt = 1L, status = WorkStatus.REVISION)
+
+        assertTrue(project.status.isActive)
+        assertTrue(project.isOverdueAt(Long.MAX_VALUE))
+    }
+
+    @Test
+    fun statusLabelsMatchTheRequestedWorkflow() {
+        assertEquals(
+            listOf("Принят в работу", "На доработке", "Готово"),
+            WorkStatus.entries.map { it.label },
+        )
+    }
+
+    @Test
+    fun legacyStatusValuesRemainCompatibleWithOldBackups() {
+        assertEquals(WorkStatus.ACCEPTED, parseWorkStatus("IN_PROGRESS"))
+        assertEquals(WorkStatus.COMPLETED, parseWorkStatus("COMPLETED"))
+    }
+
+    @Test
     fun expectedProfitAndMarginUseProjectCostMinusExpenses() {
         val project = project(totalKopecks = 100_000L, expensesKopecks = 30_000L)
 
@@ -56,13 +78,14 @@ class WorkspaceModelsTest {
         totalKopecks: Long = 100_000L,
         expensesKopecks: Long = 0L,
         deadlineAt: Long? = null,
-        status: WorkStatus = WorkStatus.IN_PROGRESS,
+        status: WorkStatus = WorkStatus.ACCEPTED,
     ) = WorkProject(
         id = "project",
         clientId = "client",
         clientName = "Client",
         phone = "",
         website = "",
+        clientAddress = "",
         title = "Site",
         totalKopecks = totalKopecks,
         paidKopecks = 0L,

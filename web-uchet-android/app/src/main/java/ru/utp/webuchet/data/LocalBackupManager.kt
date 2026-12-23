@@ -4,9 +4,6 @@ import android.content.Context
 import android.net.Uri
 import org.json.JSONArray
 import org.json.JSONObject
-import java.nio.file.AtomicMoveNotSupportedException
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -21,28 +18,37 @@ import java.util.zip.ZipOutputStream
 
 class LocalBackupManager(private val context: Context) {
     private val receiptDirectory = File(context.filesDir, "receipts")
+    private val attachmentDirectory = File(context.filesDir, "attachments")
     private val backupDirectory = File(context.filesDir, "backups")
     private val latestBackup = File(backupDirectory, "latest.zip")
 
-    fun writeLatest(database: LocalDatabase) {
-        backupDirectory.mkdirs()
-        val temporary = File(backupDirectory, "latest.tmp")
+    fun createEncryptedTemporaryFile(database: LocalDatabase, passphrase: String): File {
+        val archive = File.createTempFile("webuchet-backup-", ".zip", context.cacheDir)
+        val encrypted = File.createTempFile("webuchet-backup-", ".wubak", context.cacheDir)
+        var completed = false
         try {
-            FileOutputStream(temporary).use { output ->
+            FileOutputStream(archive).use { output ->
                 writeArchive(output, database.snapshot())
             }
-            try {
-                Files.move(
-                    temporary.toPath(),
-                    latestBackup.toPath(),
-                    StandardCopyOption.REPLACE_EXISTING,
-                    StandardCopyOption.ATOMIC_MOVE,
-                )
-            } catch (_: AtomicMoveNotSupportedException) {
-                Files.move(temporary.toPath(), latestBackup.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            FileInputStream(archive).use { input ->
+                FileOutputStream(encrypted).use { output ->
+                    BackupEncryption.encrypt(input, output, passphrase)
+                }
             }
+            completed = true
+            return encrypted
         } finally {
-            temporary.delete()
+            archive.delete()
+            if (!completed) encrypted.delete()
+        }
+    }
+
+    /** Removes the legacy plaintext automatic backup only after the encrypted server copy is acknowledged. */
+    fun deleteLegacyLocalBackup() {
+        File(backupDirectory, "latest.tmp").delete()
+        latestBackup.delete()
+        if (backupDirectory.isDirectory && backupDirectory.list()?.isEmpty() == true) {
+            backupDirectory.delete()
         }
     }
 
@@ -101,10 +107,12 @@ class LocalBackupManager(private val context: Context) {
     }
 
     private fun restoreArchive(input: InputStream, database: LocalDatabase) {
-        val (snapshot, receiptBytes) = input.use(::readArchive)
+        val (snapshot, receiptBytes, attachmentBytes) = input.use(::readArchive)
         val previousSnapshot = database.snapshot()
         val oldReceiptPaths = previousSnapshot.payments.mapNotNull { it.receiptPath.takeIf(String::isNotBlank) }
+        val oldAttachmentPaths = previousSnapshot.attachments.map(ProjectAttachment::relativePath)
         receiptDirectory.mkdirs()
+        attachmentDirectory.mkdirs()
         val createdFiles = mutableListOf<File>()
         var databaseReplaced = false
         try {
@@ -124,11 +132,29 @@ class LocalBackupManager(private val context: Context) {
                     payment.copy(receiptPath = "receipts/$fileName")
                 }
             }
-            database.replaceAll(snapshot, payments)
+            val restoredAttachments = snapshot.attachments.map { attachment ->
+                val bytes = attachmentBytes[attachment.id]
+                    ?: throw IllegalArgumentException("В архиве отсутствует файл «${attachment.displayName}».")
+                val type = ProjectAttachmentType.detect(bytes.copyOf(minOf(bytes.size, 1024)))
+                if (type == null || type.mimeType != attachment.mimeType) {
+                    throw IllegalArgumentException("Файл «${attachment.displayName}» повреждён или имеет неподдерживаемый формат.")
+                }
+                val projectDirectory = File(attachmentDirectory, attachment.projectId)
+                check(projectDirectory.mkdirs() || projectDirectory.isDirectory) { "Не удалось восстановить папку проекта." }
+                val canonicalProjectDirectory = projectDirectory.canonicalFile
+                require(canonicalProjectDirectory.parentFile == attachmentDirectory.canonicalFile) { "Недопустимый путь файла в архиве." }
+                val file = File(canonicalProjectDirectory, "restored-${UUID.randomUUID()}.${type.extension}")
+                file.writeBytes(bytes)
+                createdFiles += file
+                attachment.copy(
+                    relativePath = "attachments/${attachment.projectId}/${file.name}",
+                    sizeBytes = bytes.size.toLong(),
+                )
+            }
+            database.replaceAll(snapshot.copy(attachments = restoredAttachments), payments)
             databaseReplaced = true
-            writeLatest(database)
-            databaseReplaced = false
             oldReceiptPaths.forEach { path -> runCatching { deleteReceipt(path) } }
+            oldAttachmentPaths.forEach { path -> runCatching { deleteAttachment(path) } }
         } catch (failure: Exception) {
             if (databaseReplaced) {
                 runCatching { database.replaceAll(previousSnapshot, previousSnapshot.payments) }
@@ -140,16 +166,29 @@ class LocalBackupManager(private val context: Context) {
 
     private fun writeArchive(output: java.io.OutputStream, snapshot: WorkspaceSnapshot) {
         ZipOutputStream(output.buffered()).use { zip ->
-            val json = snapshot.toJson { payment ->
-                if (payment.receiptPath.isBlank()) return@toJson null
-                val file = resolveReceipt(payment.receiptPath)
-                    ?: throw IllegalStateException("Не найден PDF-чек оплаты «${payment.receiptName}».")
-                val entryName = "receipts/${payment.id}.pdf"
-                zip.putNextEntry(ZipEntry(entryName))
-                FileInputStream(file).use { it.copyTo(zip) }
-                zip.closeEntry()
-                entryName
-            }
+            val json = snapshot.toJson(
+                receiptEntry = { payment ->
+                    if (payment.receiptPath.isBlank()) return@toJson null
+                    val file = resolveReceipt(payment.receiptPath)
+                        ?: throw IllegalStateException("Не найден PDF-чек оплаты «${payment.receiptName}».")
+                    val entryName = "receipts/${payment.id}.pdf"
+                    zip.putNextEntry(ZipEntry(entryName))
+                    FileInputStream(file).use { it.copyTo(zip) }
+                    zip.closeEntry()
+                    entryName
+                },
+                attachmentEntry = { attachment ->
+                    val file = resolveAttachment(attachment.relativePath)
+                        ?: throw IllegalStateException("Не найден файл проекта «${attachment.displayName}».")
+                    val type = ProjectAttachmentType.entries.firstOrNull { it.mimeType == attachment.mimeType }
+                        ?: throw IllegalStateException("Неизвестный тип файла проекта «${attachment.displayName}».")
+                    val entryName = "attachments/${attachment.id}.${type.extension}"
+                    zip.putNextEntry(ZipEntry(entryName))
+                    FileInputStream(file).use { it.copyTo(zip) }
+                    zip.closeEntry()
+                    entryName
+                },
+            )
             zip.putNextEntry(ZipEntry("backup.json"))
             zip.write(json.toByteArray(Charsets.UTF_8))
             zip.closeEntry()
@@ -157,9 +196,10 @@ class LocalBackupManager(private val context: Context) {
         }
     }
 
-    private fun readArchive(input: InputStream): Pair<WorkspaceSnapshot, Map<String, ByteArray>> {
+    private fun readArchive(input: InputStream): Triple<WorkspaceSnapshot, Map<String, ByteArray>, Map<String, ByteArray>> {
         var manifest: ByteArray? = null
         val receipts = mutableMapOf<String, ByteArray>()
+        val attachments = mutableMapOf<String, ByteArray>()
         var totalUncompressed = 0L
         ZipInputStream(input.buffered()).use { zip ->
             while (true) {
@@ -181,13 +221,19 @@ class LocalBackupManager(private val context: Context) {
                             throw IllegalArgumentException("В архиве повторяется файл чека.")
                         }
                     }
+                    ATTACHMENT_ENTRY.matches(entry.name) -> {
+                        val attachmentId = entry.name.substringAfter("attachments/").substringBefore('.')
+                        if (attachments.put(attachmentId, bytes) != null) {
+                            throw IllegalArgumentException("В архиве повторяется файл проекта.")
+                        }
+                    }
                     else -> throw IllegalArgumentException("Архив содержит неизвестный файл.")
                 }
             }
         }
         val json = manifest ?: throw IllegalArgumentException("Не найдена резервная копия приложения «Жизнь самурая».")
-        val snapshot = parseSnapshot(String(json, Charsets.UTF_8), receipts.keys)
-        return snapshot to receipts
+        val snapshot = parseSnapshot(String(json, Charsets.UTF_8), receipts.keys, attachments)
+        return Triple(snapshot, receipts, attachments)
     }
 
     private fun isZipHeader(bytes: ByteArray, length: Int): Boolean =
@@ -207,12 +253,27 @@ class LocalBackupManager(private val context: Context) {
         resolveReceipt(relativePath)?.delete()
     }
 
-    private fun WorkspaceSnapshot.toJson(receiptEntry: (PaymentRecord) -> String?): String {
+    private fun resolveAttachment(relativePath: String): File? {
+        if (!relativePath.startsWith("attachments/")) return null
+        val file = File(context.filesDir, relativePath).canonicalFile
+        val canonicalRoot = attachmentDirectory.canonicalFile
+        return file.takeIf { it.path.startsWith(canonicalRoot.path + File.separator) && it.isFile }
+    }
+
+    private fun deleteAttachment(relativePath: String) {
+        resolveAttachment(relativePath)?.delete()
+    }
+
+    private fun WorkspaceSnapshot.toJson(
+        receiptEntry: (PaymentRecord) -> String?,
+        attachmentEntry: (ProjectAttachment) -> String?,
+    ): String {
         val clientsJson = JSONArray().apply {
             clients.forEach { client ->
                 put(JSONObject().apply {
                     put("id", client.id); put("name", client.name); put("phone", client.phone)
                     put("phoneKey", client.phoneKey); put("website", client.website); put("createdAt", client.createdAt)
+                    put("address", client.address); put("regRuLogin", client.regRuLogin); put("regRuPassword", client.regRuPassword)
                 })
             }
         }
@@ -260,6 +321,17 @@ class LocalBackupManager(private val context: Context) {
                 })
             }
         }
+        val attachmentsJson = JSONArray().apply {
+            attachments.forEach { attachment ->
+                val entry = attachmentEntry(attachment)
+                put(JSONObject().apply {
+                    put("id", attachment.id); put("projectId", attachment.projectId)
+                    put("displayName", attachment.displayName); put("mimeType", attachment.mimeType)
+                    put("sizeBytes", attachment.sizeBytes); put("createdAt", attachment.createdAt)
+                    put("entry", entry ?: JSONObject.NULL)
+                })
+            }
+        }
         return JSONObject().apply {
             put("format", FORMAT_NAME)
             put("version", FORMAT_VERSION)
@@ -270,10 +342,15 @@ class LocalBackupManager(private val context: Context) {
             put("expenses", expensesJson)
             put("tasks", tasksJson)
             put("links", linksJson)
+            put("attachments", attachmentsJson)
         }.toString()
     }
 
-    private fun parseSnapshot(jsonText: String, receiptPaymentIds: Set<String>): WorkspaceSnapshot {
+    private fun parseSnapshot(
+        jsonText: String,
+        receiptPaymentIds: Set<String>,
+        attachmentFiles: Map<String, ByteArray>,
+    ): WorkspaceSnapshot {
         val root = JSONObject(jsonText)
         val version = root.optInt("version")
         require(root.optString("format") == FORMAT_NAME && version in 1..FORMAT_VERSION) {
@@ -283,12 +360,14 @@ class LocalBackupManager(private val context: Context) {
             ClientRecord(
                 id = item.getString("id"), name = item.getString("name"), phone = item.getString("phone"),
                 phoneKey = item.getString("phoneKey"), website = item.getString("website"), createdAt = item.getLong("createdAt"),
+                address = item.optString("address"), regRuLogin = item.optString("regRuLogin"),
+                regRuPassword = item.optString("regRuPassword"),
             )
         }
         val projects = root.getJSONArray("projects").toObjectList { item ->
             ProjectRecord(
                 id = item.getString("id"), clientId = item.getString("clientId"), title = item.getString("title"),
-                totalKopecks = item.getLong("totalKopecks"), status = WorkStatus.valueOf(item.getString("status")),
+                totalKopecks = item.getLong("totalKopecks"), status = parseWorkStatus(item.getString("status")),
                 createdAt = item.getLong("createdAt"), deadlineAt = item.nullableLong("deadlineAt"),
                 nextAction = item.optString("nextAction"), nextActionAt = item.nullableLong("nextActionAt"),
                 notes = item.optString("notes"),
@@ -328,12 +407,37 @@ class LocalBackupManager(private val context: Context) {
                 url = item.getString("url"), createdAt = item.getLong("createdAt"),
             )
         }
+        val attachments = (root.optJSONArray("attachments") ?: JSONArray()).toObjectList { item ->
+            val id = item.getString("id")
+            val entry = item.optString("entry")
+            if (!ATTACHMENT_ENTRY.matches(entry) || entry.substringAfter("attachments/").substringBefore('.') != id) {
+                throw IllegalArgumentException("В архиве указан недопустимый путь к файлу проекта.")
+            }
+            val bytes = attachmentFiles[id]
+                ?: throw IllegalArgumentException("В архиве отсутствует файл проекта.")
+            val type = ProjectAttachmentType.detect(bytes.copyOf(minOf(bytes.size, 1024)))
+                ?: throw IllegalArgumentException("Один из файлов проекта повреждён или не поддерживается.")
+            if (entry != "attachments/$id.${type.extension}" || item.getString("mimeType") != type.mimeType ||
+                item.getLong("sizeBytes") != bytes.size.toLong()) {
+                throw IllegalArgumentException("Сведения о файле проекта в архиве не совпадают с самим файлом.")
+            }
+            val projectId = item.getString("projectId")
+            ProjectAttachment(
+                id = id, projectId = projectId, displayName = item.getString("displayName"),
+                relativePath = "attachments/$projectId/$id.${type.extension}", mimeType = type.mimeType,
+                sizeBytes = bytes.size.toLong(), createdAt = item.getLong("createdAt"),
+            )
+        }
+        require(attachments.map(ProjectAttachment::id).toSet() == attachmentFiles.keys) {
+            "В архиве есть файл проекта без записи в описании."
+        }
         require(clients.map { it.id }.toSet().size == clients.size) { "В архиве повторяются клиенты." }
         require(projects.map { it.id }.toSet().size == projects.size) { "В архиве повторяются проекты." }
         require(payments.map { it.id }.toSet().size == payments.size) { "В архиве повторяются оплаты." }
         require(expenses.map { it.id }.toSet().size == expenses.size) { "В архиве повторяются расходы." }
         require(tasks.map { it.id }.toSet().size == tasks.size) { "В архиве повторяются задачи." }
         require(links.map { it.id }.toSet().size == links.size) { "В архиве повторяются ссылки." }
+        require(attachments.map { it.id }.toSet().size == attachments.size) { "В архиве повторяются файлы проекта." }
         val clientIds = clients.map(ClientRecord::id).toSet()
         val projectIds = projects.map(ProjectRecord::id).toSet()
         val phoneKeys = clients.map(ClientRecord::phoneKey)
@@ -354,7 +458,10 @@ class LocalBackupManager(private val context: Context) {
         require(links.all { it.projectId in projectIds && it.title.isNotBlank() && normalizeWebsite(it.url) == it.url }) {
             "В архиве найдены некорректные ссылки."
         }
-        return WorkspaceSnapshot(clients, projects, payments, expenses, tasks, links)
+        require(attachments.all { it.projectId in projectIds && it.displayName.isNotBlank() && it.sizeBytes > 0L }) {
+            "В архиве найдены некорректные файлы проекта."
+        }
+        return WorkspaceSnapshot(clients, projects, payments, expenses, tasks, links, attachments)
     }
 
     private fun JSONObject.nullableLong(key: String): Long? {
@@ -389,10 +496,11 @@ class LocalBackupManager(private val context: Context) {
 
     companion object {
         private const val FORMAT_NAME = "webuchet-backup"
-        private const val FORMAT_VERSION = 2
+        private const val FORMAT_VERSION = 5
         private const val MAX_ENTRY_BYTES = 25 * 1024 * 1024
         private const val MAX_ARCHIVE_BYTES = 100L * 1024 * 1024
         private const val MAX_RECORDS = 100_000
         private val RECEIPT_ENTRY = Regex("receipts/[a-fA-F0-9-]{36}\\.pdf")
+        private val ATTACHMENT_ENTRY = Regex("attachments/[a-fA-F0-9-]{36}\\.(pdf|jpg|png|gif|webp|bmp|heic|avif)")
     }
 }
