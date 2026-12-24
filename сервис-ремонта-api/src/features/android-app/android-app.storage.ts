@@ -190,7 +190,7 @@ export const downloadProjectApk = async (
   objectId: string,
 ): Promise<Response> => {
   const response = await storageRequest(
-    `/objects/${encodeURIComponent(objectId)}/download`,
+    `/objects/${encodeURIComponent(objectId)}`,
     { redirect: "manual" },
   );
   const location = response.headers.get("location");
@@ -198,7 +198,14 @@ export const downloadProjectApk = async (
     return downloadFromSignedUrl(location);
   }
   if (!response.ok) {
-    throw new HttpError(404, "APK_NOT_FOUND", "Файл приложения не найден.");
+    const notFound = response.status === 404;
+    throw new HttpError(
+      notFound ? 404 : 502,
+      notFound ? "APK_NOT_FOUND" : "APK_STORAGE_ERROR",
+      notFound
+        ? "Файл приложения не найден."
+        : "Не удалось скачать APK из хранилища.",
+    );
   }
   const contentType = response.headers
     .get("content-type")
