@@ -3,8 +3,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { AppShell, PageTitle, SectionCard } from "@/components/app-shell";
 
 import { AdminBackLink } from "@/features/admin/admin-back-link";
-import { WebUchetApkManagement } from "@/features/admin/web-uchet-apk-management";
-import { WebUchetBackupManagement } from "@/features/admin/web-uchet-backup-management";
+import { SamuraiSyncManagement } from "@/features/admin/samurai-sync-management";
+import { SamuraiWorkspaceManagement } from "@/features/admin/samurai-workspace-management";
 import { useAuth } from "@/features/auth/auth-context";
 import { isFullAdministrator } from "@/features/auth/staff-access";
 
@@ -16,14 +16,14 @@ const AdminWebUchetPage = () => {
     <AppShell active="/admin">
       <PageTitle
         eyebrow="ЛИЧНЫЙ ИНСТРУМЕНТ"
-        title="Жизнь самурая — приложение и копии"
-        description="Закрытый раздел для установочного файла и ручных зашифрованных резервных копий."
+        title="Жизнь самурая"
+        description="Краткая информация о клиентах, создание проектов и синхронизация с приложением."
         action={<AdminBackLink />}
       />
       {isFullAdmin ? (
         <div className="space-y-4">
-          <WebUchetApkManagement />
-          <WebUchetBackupManagement />
+          <SamuraiWorkspaceManagement />
+          <SamuraiSyncManagement />
         </div>
       ) : (
         <SectionCard>

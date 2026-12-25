@@ -53,6 +53,7 @@ import { Route as AdminSeasonalRouteImport } from './routes/admin.seasonal'
 import { Route as AdminShopOrdersRouteImport } from './routes/admin.shop-orders'
 import { Route as AdminStaffRouteImport } from './routes/admin.staff'
 import { Route as AdminWebUchetRouteImport } from './routes/admin.web-uchet'
+import { Route as AdminWebUchetFilesRouteImport } from './routes/admin.web-uchet-files'
 import { Route as GuidesIndexRouteImport } from './routes/guides.index'
 import { Route as GuidesPrepareLaptopRouteImport } from './routes/guides.prepare-laptop'
 import { Route as GuidesThermalPasteRouteImport } from './routes/guides.thermal-paste'
@@ -288,6 +289,11 @@ const AdminWebUchetRoute = AdminWebUchetRouteImport.update({
   path: '/web-uchet',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminWebUchetFilesRoute = AdminWebUchetFilesRouteImport.update({
+  id: '/web-uchet-files',
+  path: '/web-uchet-files',
+  getParentRoute: () => AdminRoute,
+} as any)
 const GuidesIndexRoute = GuidesIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -406,6 +412,7 @@ export interface FileRoutesByFullPath {
   '/admin/shop-orders': typeof AdminShopOrdersRoute
   '/admin/staff': typeof AdminStaffRoute
   '/admin/web-uchet': typeof AdminWebUchetRoute
+  '/admin/web-uchet-files': typeof AdminWebUchetFilesRoute
   '/guides/prepare-laptop': typeof GuidesPrepareLaptopRoute
   '/guides/thermal-paste': typeof GuidesThermalPasteRoute
   '/guides/what-to-bring': typeof GuidesWhatToBringRoute
@@ -464,6 +471,7 @@ export interface FileRoutesByTo {
   '/admin/shop-orders': typeof AdminShopOrdersRoute
   '/admin/staff': typeof AdminStaffRoute
   '/admin/web-uchet': typeof AdminWebUchetRoute
+  '/admin/web-uchet-files': typeof AdminWebUchetFilesRoute
   '/guides/prepare-laptop': typeof GuidesPrepareLaptopRoute
   '/guides/thermal-paste': typeof GuidesThermalPasteRoute
   '/guides/what-to-bring': typeof GuidesWhatToBringRoute
@@ -525,6 +533,7 @@ export interface FileRoutesById {
   '/admin/shop-orders': typeof AdminShopOrdersRoute
   '/admin/staff': typeof AdminStaffRoute
   '/admin/web-uchet': typeof AdminWebUchetRoute
+  '/admin/web-uchet-files': typeof AdminWebUchetFilesRoute
   '/guides/prepare-laptop': typeof GuidesPrepareLaptopRoute
   '/guides/thermal-paste': typeof GuidesThermalPasteRoute
   '/guides/what-to-bring': typeof GuidesWhatToBringRoute
@@ -587,6 +596,7 @@ export interface FileRouteTypes {
     | '/admin/shop-orders'
     | '/admin/staff'
     | '/admin/web-uchet'
+    | '/admin/web-uchet-files'
     | '/guides/prepare-laptop'
     | '/guides/thermal-paste'
     | '/guides/what-to-bring'
@@ -645,6 +655,7 @@ export interface FileRouteTypes {
     | '/admin/shop-orders'
     | '/admin/staff'
     | '/admin/web-uchet'
+    | '/admin/web-uchet-files'
     | '/guides/prepare-laptop'
     | '/guides/thermal-paste'
     | '/guides/what-to-bring'
@@ -705,6 +716,7 @@ export interface FileRouteTypes {
     | '/admin/shop-orders'
     | '/admin/staff'
     | '/admin/web-uchet'
+    | '/admin/web-uchet-files'
     | '/guides/prepare-laptop'
     | '/guides/thermal-paste'
     | '/guides/what-to-bring'
@@ -1063,6 +1075,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminWebUchetRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/web-uchet-files': {
+      id: '/admin/web-uchet-files'
+      path: '/web-uchet-files'
+      fullPath: '/admin/web-uchet-files'
+      preLoaderRoute: typeof AdminWebUchetFilesRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/guides/': {
       id: '/guides/'
       path: '/'
@@ -1194,6 +1213,7 @@ interface AdminRouteChildren {
   AdminShopOrdersRoute: typeof AdminShopOrdersRoute
   AdminStaffRoute: typeof AdminStaffRoute
   AdminWebUchetRoute: typeof AdminWebUchetRoute
+  AdminWebUchetFilesRoute: typeof AdminWebUchetFilesRoute
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
@@ -1214,6 +1234,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminShopOrdersRoute: AdminShopOrdersRoute,
   AdminStaffRoute: AdminStaffRoute,
   AdminWebUchetRoute: AdminWebUchetRoute,
+  AdminWebUchetFilesRoute: AdminWebUchetFilesRoute,
 }
 
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)

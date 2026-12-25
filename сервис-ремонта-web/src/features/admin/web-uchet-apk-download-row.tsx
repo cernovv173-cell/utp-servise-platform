@@ -77,10 +77,10 @@ export const WebUchetApkDownloadRow = () => {
             </button>
           )}
           <Link
-            to="/admin/web-uchet"
+            to="/admin/web-uchet-files"
             className="inline-flex min-h-10 items-center rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-700"
           >
-            Управление и резервные копии
+            Управление APK и копиями
           </Link>
         </div>
       </div>

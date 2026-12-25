@@ -34,6 +34,7 @@ import { createReferralRouter } from "./features/referrals/referral.routes.js";
 import { createReviewShowcaseRouter } from "./features/reviews/review-showcase.routes.js";
 import { createMonthlySalaryReportRouter } from "./features/salary/monthly-salary-report.routes.js";
 import { createSalaryRouter } from "./features/salary/salary.routes.js";
+import { createSamuraiWorkspaceRouter } from "./features/samurai-workspace/samurai-workspace.routes.js";
 import { createSeasonalThemeRouter } from "./features/seasonal/seasonal-theme.routes.js";
 import { createShopRouter } from "./features/shop/shop.routes.js";
 import { createStaffRouter } from "./features/staff/staff.routes.js";
@@ -148,6 +149,7 @@ export const createApiRouter = ({
     router.use(createTelegramRouter(database.client));
     router.use(createAndroidAppRouter(database.client));
     router.use(createWebUchetApkRouter(database.client));
+    router.use(createSamuraiWorkspaceRouter(database.client));
     router.use(createStaffRouter(database.client));
     router.use(createCustomerAdminRouter(database.client));
     router.use(createCustomerBusinessProfileRouter(database.client));
@@ -219,6 +221,9 @@ export const createApiRouter = ({
         request.path.startsWith("/admin/android-app") ||
         request.path.startsWith("/admin/web-uchet-app") ||
         request.path.startsWith("/admin/web-uchet-backups") ||
+        request.path.startsWith("/admin/samurai-workspace") ||
+        request.path.startsWith("/admin/samurai-sync") ||
+        request.path.startsWith("/samurai-sync") ||
         request.path.startsWith("/android-app") ||
         request.path.startsWith("/seasonal-theme") ||
         request.path.startsWith("/shop") ||

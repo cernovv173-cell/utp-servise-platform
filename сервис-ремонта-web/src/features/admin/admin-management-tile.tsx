@@ -13,6 +13,7 @@ export type AdminManagementRoute =
   | "/advertising"
   | "/admin/apk"
   | "/admin/web-uchet"
+  | "/admin/web-uchet-files"
   | "/admin/offers"
   | "/admin/staff"
   | "/admin/loyalty"

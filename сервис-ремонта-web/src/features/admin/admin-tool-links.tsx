@@ -37,8 +37,15 @@ const adminTools: Array<{
   {
     to: "/admin/web-uchet",
     title: "Жизнь самурая",
-    description: "Личный офлайн-учёт и зашифрованные резервные копии",
+    description: "Карточки клиентов, новые проекты и синхронизация",
     icon: Calculator,
+    fullAdminOnly: true,
+  },
+  {
+    to: "/admin/web-uchet-files",
+    title: "APK и копии «Жизнь самурая»",
+    description: "Установка приложения и резервные копии",
+    icon: Smartphone,
     fullAdminOnly: true,
   },
   {

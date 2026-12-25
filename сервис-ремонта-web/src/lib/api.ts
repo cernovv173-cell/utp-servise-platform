@@ -167,6 +167,49 @@ export type WebUchetBackupsInfo = {
   retentionLimit: number;
 };
 
+export type SamuraiWorkspaceClient = {
+  id: string;
+  name: string;
+  phone: string;
+  website: string;
+  address: string;
+  createdAt: string;
+  updatedAt: string;
+  revision: number;
+};
+
+export type SamuraiWorkspaceProject = {
+  id: string;
+  clientId: string;
+  clientName?: string;
+  title: string;
+  totalKopecks: string;
+  status: "ACCEPTED" | "REVISION" | "COMPLETED";
+  createdAt: string;
+  deadlineAt: string | null;
+  nextAction: string;
+  nextActionAt: string | null;
+  notes: string;
+  plannedMinutes: number;
+  estimateStage: "DRAFT" | "SENT" | "APPROVED" | "INVOICE_SENT";
+  websiteMonitoringEnabled: boolean;
+  updatedAt: string;
+  revision: number;
+};
+
+export type SamuraiWorkspaceSnapshot = {
+  clients: SamuraiWorkspaceClient[];
+  projects: SamuraiWorkspaceProject[];
+};
+
+export type SamuraiSyncDevice = {
+  id: string;
+  name: string;
+  createdAt: string;
+  lastSyncAt: string | null;
+  revokedAt: string | null;
+};
+
 export type ProductAnalyticsMetricCounts = {
   LOGIN: number;
   REGISTRATION: number;
@@ -2674,6 +2717,66 @@ export const cleanupAdminWebUchetBackups = (token: string) =>
     backups: WebUchetBackupsInfo;
     cleanupPending: boolean;
   }>("/admin/web-uchet-backups/cleanup", token, { method: "POST" });
+
+export const getAdminSamuraiWorkspace = (token: string, signal?: AbortSignal) =>
+  apiRequest<SamuraiWorkspaceSnapshot>("/admin/samurai-workspace", token, { signal });
+
+export const createAdminSamuraiClient = (
+  token: string,
+  input: Pick<SamuraiWorkspaceClient, "name" | "phone" | "website" | "address">,
+) =>
+  apiRequest<{ client: SamuraiWorkspaceClient }>("/admin/samurai-workspace/clients", token, {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+
+export const createAdminSamuraiProject = (
+  token: string,
+  input: {
+    clientId: string;
+    title: string;
+    totalKopecks: string;
+    deadlineAt?: string | null;
+    nextAction?: string;
+    nextActionAt?: string | null;
+    notes?: string;
+  },
+) =>
+  apiRequest<{ project: SamuraiWorkspaceProject }>("/admin/samurai-workspace/projects", token, {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+
+export const updateAdminSamuraiProjectPlan = (
+  token: string,
+  projectId: string,
+  input: {
+    expectedRevision: number;
+    nextAction: string;
+    nextActionAt: string | null;
+  },
+) =>
+  apiRequest<{ project: SamuraiWorkspaceProject }>(
+    `/admin/samurai-workspace/projects/${encodeURIComponent(projectId)}/plan`,
+    token,
+    { method: "PATCH", body: JSON.stringify(input) },
+  );
+
+export const createAdminSamuraiPairingCode = (token: string) =>
+  apiRequest<{ code: string; expiresAt: string }>("/admin/samurai-sync/pairing-code", token, {
+    method: "POST",
+    body: JSON.stringify({}),
+  });
+
+export const getAdminSamuraiSyncDevices = (token: string, signal?: AbortSignal) =>
+  apiRequest<{ devices: SamuraiSyncDevice[] }>("/admin/samurai-sync/devices", token, { signal });
+
+export const revokeAdminSamuraiSyncDevice = (token: string, deviceId: string) =>
+  apiRequest<{ revoked: boolean }>(
+    `/admin/samurai-sync/devices/${encodeURIComponent(deviceId)}`,
+    token,
+    { method: "DELETE" },
+  );
 
 export const downloadAdminWebUchetBackup = async (
   token: string,

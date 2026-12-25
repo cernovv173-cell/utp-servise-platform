@@ -344,6 +344,10 @@ model User {
   customerOfferEntries              CustomerOfferParticipation[]            @relation("CustomerOfferParticipant")
   customerOfferWinnerPushDeliveries CustomerOfferWinnerPushDelivery[]
   businessProfile                   CustomerBusinessProfile?
+  samuraiSyncPairingCodes            SamuraiSyncPairingCode[]
+  samuraiSyncDevices                 SamuraiSyncDevice[]
+  samuraiWorkspaceClients            SamuraiWorkspaceClient[]
+  samuraiWorkspaceProjects           SamuraiWorkspaceProject[]
 
   @@index([role, active])
   @@map("users")
@@ -359,6 +363,77 @@ model Session {
 
   @@index([userId, expiresAt])
   @@map("sessions")
+}
+
+model SamuraiSyncPairingCode {
+  id          String    @id @default(uuid()) @db.Uuid
+  ownerUserId String    @map("owner_user_id") @db.Uuid
+  codeHash    String    @unique @map("code_hash") @db.Char(64)
+  expiresAt   DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt      DateTime? @map("used_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  owner       User      @relation(fields: [ownerUserId], references: [id], onDelete: Cascade)
+
+  @@index([ownerUserId, expiresAt])
+  @@map("samurai_sync_pairing_codes")
+}
+
+model SamuraiSyncDevice {
+  id          String    @id @default(uuid()) @db.Uuid
+  ownerUserId String    @map("owner_user_id") @db.Uuid
+  tokenHash   String    @unique @map("token_hash") @db.Char(64)
+  name        String    @db.VarChar(80)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastSyncAt  DateTime? @map("last_sync_at") @db.Timestamptz(3)
+  revokedAt   DateTime? @map("revoked_at") @db.Timestamptz(3)
+  owner       User      @relation(fields: [ownerUserId], references: [id], onDelete: Cascade)
+
+  @@index([ownerUserId, createdAt])
+  @@map("samurai_sync_devices")
+}
+
+model SamuraiWorkspaceClient {
+  id          String                    @id @default(uuid()) @db.Uuid
+  ownerUserId String                    @map("owner_user_id") @db.Uuid
+  name        String                    @db.VarChar(120)
+  phone       String                    @db.VarChar(32)
+  phoneKey    String                    @map("phone_key") @db.VarChar(32)
+  website     String                    @default("") @db.VarChar(255)
+  address     String                    @default("") @db.VarChar(500)
+  createdAt   DateTime                  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  revision    Int                       @default(1)
+  owner       User                      @relation(fields: [ownerUserId], references: [id], onDelete: Cascade)
+  projects    SamuraiWorkspaceProject[]
+
+  @@unique([ownerUserId, phoneKey])
+  @@index([ownerUserId, updatedAt])
+  @@map("samurai_workspace_clients")
+}
+
+model SamuraiWorkspaceProject {
+  id                   String                @id @default(uuid()) @db.Uuid
+  ownerUserId          String                @map("owner_user_id") @db.Uuid
+  clientId             String                @map("client_id") @db.Uuid
+  title                String                @db.VarChar(160)
+  totalKopecks         BigInt                @map("total_kopecks") @db.BigInt
+  status               String                @default("ACCEPTED") @db.VarChar(20)
+  createdAt            DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  deadlineAt           DateTime?             @map("deadline_at") @db.Timestamptz(3)
+  nextAction           String                @default("") @map("next_action") @db.VarChar(500)
+  nextActionAt         DateTime?             @map("next_action_at") @db.Timestamptz(3)
+  notes                String                @default("") @db.VarChar(5000)
+  plannedMinutes       Int                   @default(0) @map("planned_minutes")
+  estimateStage        String                @default("DRAFT") @map("estimate_stage") @db.VarChar(20)
+  websiteMonitoringEnabled Boolean          @default(false) @map("website_monitoring_enabled")
+  updatedAt            DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+  revision             Int                   @default(1)
+  owner                User                  @relation(fields: [ownerUserId], references: [id], onDelete: Cascade)
+  client               SamuraiWorkspaceClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([ownerUserId, updatedAt])
+  @@index([clientId, createdAt])
+  @@map("samurai_workspace_projects")
 }
 
 model PasswordResetToken {
