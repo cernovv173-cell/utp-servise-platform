@@ -65,6 +65,34 @@ class ProjectAttachmentStorage(private val context: Context) {
         }
     }
 
+    fun importGeneratedPdf(projectId: String, source: File, displayName: String): ProjectAttachment {
+        require(UUID_PATTERN.matches(projectId)) { "Не удалось определить проект для файла." }
+        require(source.isFile && source.length() in 1..MAX_ATTACHMENT_BYTES) { "Сгенерированный PDF пуст или слишком велик." }
+        val header = ByteArray(5)
+        source.inputStream().use { input ->
+            require(input.read(header) == header.size && ProjectAttachmentType.detect(header) == ProjectAttachmentType.PDF) {
+                "Сгенерированный файл не прошёл проверку формата PDF."
+            }
+        }
+        val projectDirectory = File(root, projectId)
+        check(projectDirectory.mkdirs() || projectDirectory.isDirectory) { "Не удалось подготовить папку файлов проекта." }
+        val canonicalRoot = root.canonicalFile
+        val canonicalDirectory = projectDirectory.canonicalFile
+        require(canonicalDirectory.parentFile == canonicalRoot) { "Недопустимая папка проекта." }
+        val id = UUID.randomUUID().toString()
+        val destination = File(canonicalDirectory, "$id.pdf")
+        source.copyTo(destination, overwrite = false)
+        return ProjectAttachment(
+            id = id,
+            projectId = projectId,
+            displayName = displayName.filterNot { it.isISOControl() }.take(120).ifBlank { "Смета.pdf" },
+            relativePath = "attachments/$projectId/${destination.name}",
+            mimeType = "application/pdf",
+            sizeBytes = destination.length(),
+            createdAt = System.currentTimeMillis(),
+        )
+    }
+
     fun resolve(relativePath: String): File? {
         if (!relativePath.startsWith("attachments/")) return null
         val file = File(context.filesDir, relativePath).canonicalFile

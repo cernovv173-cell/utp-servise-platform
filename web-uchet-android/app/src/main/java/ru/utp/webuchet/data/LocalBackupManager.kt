@@ -35,6 +35,7 @@ class LocalBackupManager(private val context: Context) {
                     BackupEncryption.encrypt(input, output, passphrase)
                 }
             }
+            verifyEncryptedFile(encrypted, passphrase)
             completed = true
             return encrypted
         } finally {
@@ -53,16 +54,29 @@ class LocalBackupManager(private val context: Context) {
     }
 
     fun exportEncryptedTo(uri: Uri, database: LocalDatabase, passphrase: String) {
-        val archive = File.createTempFile("webuchet-export-", ".zip", context.cacheDir)
+        val encrypted = createEncryptedTemporaryFile(database, passphrase)
         try {
-            FileOutputStream(archive).use { writeArchive(it, database.snapshot()) }
             val output = context.contentResolver.openOutputStream(uri, "w")
                 ?: throw IllegalStateException("Не удалось открыть файл для резервной копии.")
-            output.use { destination ->
-                FileInputStream(archive).use { source ->
-                    BackupEncryption.encrypt(source, destination, passphrase)
-                }
-            }
+            output.use { destination -> FileInputStream(encrypted).use { it.copyTo(destination) } }
+            val savedCopy = context.contentResolver.openInputStream(uri)
+                ?: throw IllegalStateException("Не удалось повторно прочитать сохранённую копию для проверки.")
+            savedCopy.use { verifyEncryptedStream(it, passphrase) }
+            BackupHealthStore(context).recordVerified()
+        } finally {
+            encrypted.delete()
+        }
+    }
+
+    private fun verifyEncryptedFile(encrypted: File, passphrase: String) {
+        FileInputStream(encrypted).use { verifyEncryptedStream(it, passphrase) }
+    }
+
+    private fun verifyEncryptedStream(encrypted: InputStream, passphrase: String) {
+        val archive = File.createTempFile("webuchet-verify-", ".zip", context.cacheDir)
+        try {
+            FileOutputStream(archive).use { output -> BackupEncryption.decrypt(encrypted, output, passphrase) }
+            FileInputStream(archive).use(::readArchive)
         } finally {
             archive.delete()
         }
@@ -71,6 +85,17 @@ class LocalBackupManager(private val context: Context) {
     fun restoreFrom(uri: Uri, database: LocalDatabase, passphrase: String? = null) {
         val input = context.contentResolver.openInputStream(uri)
             ?: throw IllegalStateException("Не удалось прочитать выбранный архив.")
+        restoreInput(input, database, passphrase)
+    }
+
+    fun restoreEncryptedFile(file: File, database: LocalDatabase, passphrase: String) {
+        require(file.isFile && file.length() in 1..BackupEncryption.MAX_ENCRYPTED_BYTES) {
+            "Загруженная резервная копия отсутствует или имеет недопустимый размер."
+        }
+        FileInputStream(file).use { restoreInput(it, database, passphrase) }
+    }
+
+    private fun restoreInput(input: InputStream, database: LocalDatabase, passphrase: String?) {
         val prefix = ByteArray(4)
         var prefixLength = 0
         while (prefixLength < prefix.size) {
@@ -274,6 +299,15 @@ class LocalBackupManager(private val context: Context) {
                     put("id", client.id); put("name", client.name); put("phone", client.phone)
                     put("phoneKey", client.phoneKey); put("website", client.website); put("createdAt", client.createdAt)
                     put("address", client.address); put("regRuLogin", client.regRuLogin); put("regRuPassword", client.regRuPassword)
+                    put("pipelineStage", client.pipelineStage.name)
+                })
+            }
+        }
+        val clientContactsJson = JSONArray().apply {
+            clientContacts.forEach { contact ->
+                put(JSONObject().apply {
+                    put("id", contact.id); put("clientId", contact.clientId); put("name", contact.name)
+                    put("phone", contact.phone); put("createdAt", contact.createdAt)
                 })
             }
         }
@@ -284,6 +318,8 @@ class LocalBackupManager(private val context: Context) {
                     put("totalKopecks", project.totalKopecks); put("status", project.status.name); put("createdAt", project.createdAt)
                     put("deadlineAt", project.deadlineAt ?: JSONObject.NULL); put("nextAction", project.nextAction)
                     put("nextActionAt", project.nextActionAt ?: JSONObject.NULL); put("notes", project.notes)
+                    put("plannedMinutes", project.plannedMinutes); put("estimateStage", project.estimateStage.name)
+                    put("websiteMonitoringEnabled", project.websiteMonitoringEnabled)
                 })
             }
         }
@@ -332,17 +368,56 @@ class LocalBackupManager(private val context: Context) {
                 })
             }
         }
+        val interactionsJson = JSONArray().apply {
+            interactions.forEach { interaction -> put(JSONObject().apply {
+                put("id", interaction.id); put("clientId", interaction.clientId); put("summary", interaction.summary)
+                put("happenedAt", interaction.happenedAt); put("nextAction", interaction.nextAction)
+                put("reminderAt", interaction.reminderAt ?: JSONObject.NULL)
+            }) }
+        }
+        val renewalsJson = JSONArray().apply {
+            renewals.forEach { renewal -> put(JSONObject().apply {
+                put("id", renewal.id); put("clientId", renewal.clientId); put("serviceName", renewal.serviceName)
+                put("dueAt", renewal.dueAt); put("priceKopecks", renewal.priceKopecks)
+                put("intervalMonths", renewal.intervalMonths); put("notes", renewal.notes)
+            }) }
+        }
+        val timeEntriesJson = JSONArray().apply {
+            timeEntries.forEach { entry -> put(JSONObject().apply {
+                put("id", entry.id); put("projectId", entry.projectId); put("startedAt", entry.startedAt)
+                put("endedAt", entry.endedAt ?: JSONObject.NULL); put("note", entry.note)
+            }) }
+        }
+        val estimateItemsJson = JSONArray().apply {
+            estimateItems.forEach { item -> put(JSONObject().apply {
+                put("id", item.id); put("projectId", item.projectId); put("title", item.title)
+                put("amountKopecks", item.amountKopecks)
+            }) }
+        }
+        val personalRemindersJson = JSONArray().apply {
+            personalReminders.forEach { reminder -> put(JSONObject().apply {
+                put("id", reminder.id); put("title", reminder.title); put("dueAt", reminder.dueAt)
+                put("repeatAnchorAt", reminder.repeatAnchorAt)
+                put("repeatRule", reminder.repeatRule.name)
+            }) }
+        }
         return JSONObject().apply {
             put("format", FORMAT_NAME)
             put("version", FORMAT_VERSION)
             put("createdAt", System.currentTimeMillis())
             put("clients", clientsJson)
+            put("clientContacts", clientContactsJson)
             put("projects", projectsJson)
             put("payments", paymentsJson)
             put("expenses", expensesJson)
             put("tasks", tasksJson)
             put("links", linksJson)
             put("attachments", attachmentsJson)
+            put("interactions", interactionsJson)
+            put("renewals", renewalsJson)
+            put("timeEntries", timeEntriesJson)
+            put("estimateItems", estimateItemsJson)
+            put("personalReminders", personalRemindersJson)
         }.toString()
     }
 
@@ -362,6 +437,14 @@ class LocalBackupManager(private val context: Context) {
                 phoneKey = item.getString("phoneKey"), website = item.getString("website"), createdAt = item.getLong("createdAt"),
                 address = item.optString("address"), regRuLogin = item.optString("regRuLogin"),
                 regRuPassword = item.optString("regRuPassword"),
+                pipelineStage = runCatching { ClientPipelineStage.valueOf(item.optString("pipelineStage", ClientPipelineStage.NEW.name)) }
+                    .getOrElse { throw IllegalArgumentException("В архиве найден некорректный этап клиента.") },
+            )
+        }
+        val clientContacts = (root.optJSONArray("clientContacts") ?: JSONArray()).toObjectList { item ->
+            ClientContact(
+                id = item.getString("id"), clientId = item.getString("clientId"),
+                name = item.getString("name"), phone = item.getString("phone"), createdAt = item.getLong("createdAt"),
             )
         }
         val projects = root.getJSONArray("projects").toObjectList { item ->
@@ -370,7 +453,10 @@ class LocalBackupManager(private val context: Context) {
                 totalKopecks = item.getLong("totalKopecks"), status = parseWorkStatus(item.getString("status")),
                 createdAt = item.getLong("createdAt"), deadlineAt = item.nullableLong("deadlineAt"),
                 nextAction = item.optString("nextAction"), nextActionAt = item.nullableLong("nextActionAt"),
-                notes = item.optString("notes"),
+                notes = item.optString("notes"), plannedMinutes = item.optInt("plannedMinutes", 0),
+                estimateStage = runCatching { EstimateStage.valueOf(item.optString("estimateStage", EstimateStage.DRAFT.name)) }
+                    .getOrElse { throw IllegalArgumentException("В архиве найден некорректный этап сметы.") },
+                websiteMonitoringEnabled = item.optBoolean("websiteMonitoringEnabled", false),
             )
         }
         val payments = root.getJSONArray("payments").toObjectList { item ->
@@ -428,22 +514,68 @@ class LocalBackupManager(private val context: Context) {
                 sizeBytes = bytes.size.toLong(), createdAt = item.getLong("createdAt"),
             )
         }
+        val interactions = (root.optJSONArray("interactions") ?: JSONArray()).toObjectList { item ->
+            ClientInteraction(
+                id = item.getString("id"), clientId = item.getString("clientId"), summary = item.getString("summary"),
+                happenedAt = item.getLong("happenedAt"), nextAction = item.optString("nextAction"),
+                reminderAt = item.nullableLong("reminderAt"),
+            )
+        }
+        val renewals = (root.optJSONArray("renewals") ?: JSONArray()).toObjectList { item ->
+            ServiceRenewal(
+                id = item.getString("id"), clientId = item.getString("clientId"), serviceName = item.getString("serviceName"),
+                dueAt = item.getLong("dueAt"), priceKopecks = item.getLong("priceKopecks"),
+                intervalMonths = item.optInt("intervalMonths"), notes = item.optString("notes"),
+            )
+        }
+        val timeEntries = (root.optJSONArray("timeEntries") ?: JSONArray()).toObjectList { item ->
+            ProjectTimeEntry(
+                id = item.getString("id"), projectId = item.getString("projectId"), startedAt = item.getLong("startedAt"),
+                endedAt = item.nullableLong("endedAt"), note = item.optString("note"),
+            )
+        }
+        val estimateItems = (root.optJSONArray("estimateItems") ?: JSONArray()).toObjectList { item ->
+            EstimateItem(
+                id = item.getString("id"), projectId = item.getString("projectId"), title = item.getString("title"),
+                amountKopecks = item.getLong("amountKopecks"),
+            )
+        }
+        val personalReminders = (root.optJSONArray("personalReminders") ?: JSONArray()).toObjectList { item ->
+            PersonalReminder(
+                id = item.getString("id"), title = item.getString("title"), dueAt = item.getLong("dueAt"),
+                repeatRule = runCatching { ReminderRepeatRule.valueOf(item.getString("repeatRule")) }
+                    .getOrElse { throw IllegalArgumentException("В архиве найден некорректный режим повтора напоминания.") },
+                repeatAnchorAt = item.optLong("repeatAnchorAt", item.getLong("dueAt")),
+            )
+        }
         require(attachments.map(ProjectAttachment::id).toSet() == attachmentFiles.keys) {
             "В архиве есть файл проекта без записи в описании."
         }
         require(clients.map { it.id }.toSet().size == clients.size) { "В архиве повторяются клиенты." }
+        require(clientContacts.map { it.id }.toSet().size == clientContacts.size) { "В архиве повторяются дополнительные контакты." }
         require(projects.map { it.id }.toSet().size == projects.size) { "В архиве повторяются проекты." }
         require(payments.map { it.id }.toSet().size == payments.size) { "В архиве повторяются оплаты." }
         require(expenses.map { it.id }.toSet().size == expenses.size) { "В архиве повторяются расходы." }
         require(tasks.map { it.id }.toSet().size == tasks.size) { "В архиве повторяются задачи." }
         require(links.map { it.id }.toSet().size == links.size) { "В архиве повторяются ссылки." }
         require(attachments.map { it.id }.toSet().size == attachments.size) { "В архиве повторяются файлы проекта." }
+        require(interactions.map { it.id }.toSet().size == interactions.size) { "В архиве повторяются записи общения." }
+        require(renewals.map { it.id }.toSet().size == renewals.size) { "В архиве повторяются продления услуг." }
+        require(timeEntries.map { it.id }.toSet().size == timeEntries.size) { "В архиве повторяются записи времени." }
+        require(estimateItems.map { it.id }.toSet().size == estimateItems.size) { "В архиве повторяются позиции сметы." }
+        require(personalReminders.map { it.id }.toSet().size == personalReminders.size) { "В архиве повторяются напоминания." }
         val clientIds = clients.map(ClientRecord::id).toSet()
         val projectIds = projects.map(ProjectRecord::id).toSet()
         val phoneKeys = clients.map(ClientRecord::phoneKey)
         require(phoneKeys.toSet().size == phoneKeys.size) { "В архиве повторяются номера клиентов." }
         require(clients.all { it.name.isNotBlank() && it.phoneKey.isNotBlank() }) { "В архиве найдены некорректные данные клиента." }
-        require(projects.all { it.clientId in clientIds && it.title.isNotBlank() && it.totalKopecks > 0 }) {
+        require(clientContacts.all {
+            it.clientId in clientIds && clientContactValidationError(it.name, it.phone) == null
+        }) { "В архиве найдены некорректные дополнительные контакты." }
+        require(projects.all {
+            it.clientId in clientIds && it.title.isNotBlank() && it.totalKopecks > 0 &&
+                it.plannedMinutes in 0..(24 * 60 * 365)
+        }) {
             "В архиве найдены некорректные данные проекта."
         }
         require(payments.all { it.projectId in projectIds && it.amountKopecks > 0 }) {
@@ -461,7 +593,37 @@ class LocalBackupManager(private val context: Context) {
         require(attachments.all { it.projectId in projectIds && it.displayName.isNotBlank() && it.sizeBytes > 0L }) {
             "В архиве найдены некорректные файлы проекта."
         }
-        return WorkspaceSnapshot(clients, projects, payments, expenses, tasks, links, attachments)
+        require(interactions.all { it.clientId in clientIds && it.summary.isNotBlank() && (it.reminderAt == null || it.nextAction.isNotBlank()) }) {
+            "В архиве найдены некорректные записи общения."
+        }
+        require(renewals.all { it.clientId in clientIds && it.serviceName.isNotBlank() && it.priceKopecks > 0L && it.intervalMonths >= 0 }) {
+            "В архиве найдены некорректные продления услуг."
+        }
+        require(timeEntries.all { it.projectId in projectIds && (it.endedAt == null || it.endedAt >= it.startedAt) }) {
+            "В архиве найдены некорректные записи времени."
+        }
+        require(timeEntries.count { it.endedAt == null } <= 1) { "В архиве найдено несколько одновременно запущенных таймеров." }
+        require(estimateItems.all { it.projectId in projectIds && it.title.isNotBlank() && it.amountKopecks > 0L }) {
+            "В архиве найдены некорректные позиции сметы."
+        }
+        require(personalReminders.all { it.title.isNotBlank() && it.title.length <= 180 }) {
+            "В архиве найдены некорректные личные напоминания."
+        }
+        return WorkspaceSnapshot(
+            clients = clients,
+            projects = projects,
+            payments = payments,
+            expenses = expenses,
+            tasks = tasks,
+            links = links,
+            attachments = attachments,
+            interactions = interactions,
+            renewals = renewals,
+            timeEntries = timeEntries,
+            estimateItems = estimateItems,
+            clientContacts = clientContacts,
+            personalReminders = personalReminders,
+        )
     }
 
     private fun JSONObject.nullableLong(key: String): Long? {
@@ -496,7 +658,7 @@ class LocalBackupManager(private val context: Context) {
 
     companion object {
         private const val FORMAT_NAME = "webuchet-backup"
-        private const val FORMAT_VERSION = 5
+        private const val FORMAT_VERSION = 9
         private const val MAX_ENTRY_BYTES = 25 * 1024 * 1024
         private const val MAX_ARCHIVE_BYTES = 100L * 1024 * 1024
         private const val MAX_RECORDS = 100_000

@@ -55,10 +55,10 @@ import ru.utp.webuchet.data.AppLockPolicy
 import ru.utp.webuchet.data.PinCheckResult
 import java.util.Locale
 
-private val LockCanvas = Color(0xFFF6F4EF)
-private val LockInk = Color(0xFF222D35)
-private val LockMuted = Color(0xFF67747A)
-private val LockRed = Color(0xFFAD493D)
+private val LockCanvas get() = SamuraiThemeRuntime.palette.canvas
+private val LockInk get() = SamuraiThemeRuntime.palette.ink
+private val LockMuted get() = SamuraiThemeRuntime.palette.muted
+private val LockRed get() = SamuraiThemeRuntime.palette.danger
 
 /** Full-screen lock with a numeric keypad and optional fingerprint/biometric shortcut. */
 @Composable
@@ -285,7 +285,7 @@ private fun KeypadButton(label: String, enabled: Boolean, onClick: () -> Unit) {
         modifier = Modifier
             .size(width = 78.dp, height = 62.dp)
             .clip(RoundedCornerShape(20.dp))
-            .background(Color.White)
+            .background(SamuraiThemeRuntime.palette.surface)
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

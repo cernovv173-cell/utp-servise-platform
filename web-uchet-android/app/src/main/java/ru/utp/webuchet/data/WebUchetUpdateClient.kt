@@ -23,6 +23,13 @@ internal data class UploadedEncryptedBackup(
     val sha256: String,
 )
 
+internal data class RemoteEncryptedBackup(
+    val id: String,
+    val sizeBytes: Long,
+    val sha256: String,
+    val createdAt: String,
+)
+
 internal class WebUchetUpdateException(
     val statusCode: Int?,
     override val message: String,
@@ -223,6 +230,86 @@ internal object WebUchetUpdateClient {
         }
     }
 
+    fun listEncryptedBackups(token: String): List<RemoteEncryptedBackup> {
+        val response = requestJson("/admin/web-uchet-backups", token = token)
+        val backups = response.optJSONObject("backups")?.optJSONArray("backups")
+            ?: throw WebUchetUpdateException(null, "Сайт вернул некорректный список резервных копий.")
+        if (backups.length() > 5) throw WebUchetUpdateException(null, "На сайте вернулся недопустимый список копий.")
+        return (0 until backups.length()).map { index ->
+            val item = backups.optJSONObject(index)
+                ?: throw WebUchetUpdateException(null, "В списке копий есть некорректная запись.")
+            val id = item.optString("id")
+            val size = item.optLong("sizeBytes", 0L)
+            val sha256 = item.optString("sha256").lowercase()
+            val createdAt = item.optString("createdAt")
+            if (
+                !isUuid(id) || size !in 1..MAX_BACKUP_BYTES ||
+                !sha256.matches(Regex("[a-f0-9]{64}")) || createdAt.isBlank()
+            ) {
+                throw WebUchetUpdateException(null, "Сведения о резервной копии на сайте некорректны.")
+            }
+            RemoteEncryptedBackup(id, size, sha256, createdAt)
+        }.sortedByDescending(RemoteEncryptedBackup::createdAt)
+    }
+
+    fun downloadEncryptedBackup(token: String, backup: RemoteEncryptedBackup, cacheDirectory: File): File {
+        require(isUuid(backup.id))
+        require(backup.sizeBytes in 1..MAX_BACKUP_BYTES)
+        require(backup.sha256.matches(Regex("[a-f0-9]{64}")))
+        val directory = File(cacheDirectory, "restored-backups").apply {
+            if (!exists() && !mkdirs()) throw WebUchetUpdateException(null, "Не удалось подготовить место для копии.")
+        }
+        val temporary = File.createTempFile("remote-backup-", ".wubak.tmp", directory)
+        val destination = File(directory, "${backup.id}.wubak")
+        val connection = newConnection("/admin/web-uchet-backups/${backup.id}/download", token = token)
+        try {
+            val status = connection.responseCode
+            if (status !in 200..299) throw WebUchetUpdateException(status, readErrorMessage(connection.errorStream, status))
+            val contentLength = connection.contentLengthLong
+            if (contentLength > MAX_BACKUP_BYTES || (contentLength > 0 && contentLength != backup.sizeBytes)) {
+                throw WebUchetUpdateException(null, "Размер резервной копии не совпадает с данными сайта.")
+            }
+            val digest = MessageDigest.getInstance("SHA-256")
+            var bytesWritten = 0L
+            connection.inputStream.use { input ->
+                FileOutputStream(temporary).use { output ->
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        bytesWritten += count
+                        if (bytesWritten > MAX_BACKUP_BYTES || bytesWritten > backup.sizeBytes) {
+                            throw WebUchetUpdateException(null, "Файл резервной копии превышает допустимый размер.")
+                        }
+                        digest.update(buffer, 0, count)
+                        output.write(buffer, 0, count)
+                    }
+                }
+            }
+            if (bytesWritten != backup.sizeBytes || digest.digest().toLowerHex() != backup.sha256) {
+                throw WebUchetUpdateException(null, "Проверка целостности резервной копии не пройдена.")
+            }
+            FileInputStream(temporary).use { input ->
+                val prefix = ByteArray(4)
+                if (input.read(prefix) != prefix.size || !BackupEncryption.hasEncryptedHeader(prefix)) {
+                    throw WebUchetUpdateException(null, "На сервере сохранён файл неизвестного формата.")
+                }
+            }
+            if (destination.exists() && !destination.delete()) {
+                throw WebUchetUpdateException(null, "Не удалось заменить временную копию.")
+            }
+            if (!temporary.renameTo(destination)) throw WebUchetUpdateException(null, "Не удалось сохранить загруженную копию.")
+            return destination
+        } catch (failure: WebUchetUpdateException) {
+            throw failure
+        } catch (failure: Exception) {
+            throw WebUchetUpdateException(null, "Не удалось скачать резервную копию. Проверьте подключение к сайту.", failure)
+        } finally {
+            temporary.delete()
+            connection.disconnect()
+        }
+    }
+
     fun logout(token: String) {
         requestJson("/auth/logout", method = "POST", token = token)
     }
@@ -287,6 +374,9 @@ internal object WebUchetUpdateClient {
         val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
         return errorMessage(text, status)
     }
+
+    private fun isUuid(value: String): Boolean =
+        value.matches(Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}"))
 
     private fun errorMessage(body: String, status: Int): String {
         val serverMessage = runCatching {

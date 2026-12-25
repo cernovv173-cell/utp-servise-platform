@@ -22,13 +22,13 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.input.KeyboardType
@@ -42,30 +42,31 @@ import ru.utp.webuchet.data.ProjectTask
 import ru.utp.webuchet.data.WorkProject
 import ru.utp.webuchet.data.formatMoney
 import ru.utp.webuchet.data.parseMoneyKopecks
+import ru.utp.webuchet.data.parsePlannedMinutes
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-private val WorkspaceInk = Color(0xFF222D35)
-private val WorkspaceMuted = Color(0xFF67747A)
-private val WorkspaceTeal = Color(0xFF4E766F)
-private val WorkspaceAmber = Color(0xFFB57739)
-private val WorkspaceRed = Color(0xFFAD493D)
+private val WorkspaceInk get() = SamuraiThemeRuntime.palette.ink
+private val WorkspaceMuted get() = SamuraiThemeRuntime.palette.muted
+private val WorkspaceTeal get() = SamuraiThemeRuntime.palette.primary
+private val WorkspaceAmber get() = SamuraiThemeRuntime.palette.secondary
+private val WorkspaceRed get() = SamuraiThemeRuntime.palette.danger
+
+private fun formatHours(minutes: Int): String = String.format(Locale("ru", "RU"), "%.1f", minutes / 60.0).removeSuffix(",0")
 
 @Composable
 fun ProjectPlanningCard(
     project: WorkProject,
-    onSave: (deadlineAt: Long?, nextAction: String, nextActionAt: Long?, notes: String) -> Unit,
+    onSave: (deadlineAt: Long?, nextAction: String, nextActionAt: Long?, notes: String, plannedMinutes: Int) -> Unit,
 ) {
     val context = LocalContext.current
     var showDialog by remember(project.id) { mutableStateOf(false) }
-    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+    Card(colors = CardDefaults.cardColors(containerColor = SamuraiThemeRuntime.palette.surface), shape = RoundedCornerShape(14.dp)) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Сроки и следующий шаг", color = WorkspaceInk, fontWeight = FontWeight.SemiBold)
-            if (project.deadlineAt == null && project.nextAction.isBlank() && project.nextActionAt == null) {
-                Text("Добавьте срок и ближайшее действие, чтобы ничего не потерялось.", color = WorkspaceMuted, style = MaterialTheme.typography.bodySmall)
-            } else {
+            if (project.deadlineAt != null || project.nextAction.isNotBlank() || project.nextActionAt != null || project.plannedMinutes > 0) {
                 project.deadlineAt?.let { due ->
                     Text(
                         "Срок: ${formatProjectDate(due)}${if (project.isOverdue) " · просрочен" else ""}",
@@ -77,9 +78,10 @@ fun ProjectPlanningCard(
                 project.nextActionAt?.let {
                     Text("Напомнить: ${formatProjectDateTime(it)}", color = WorkspaceMuted, style = MaterialTheme.typography.bodySmall)
                 }
+                if (project.plannedMinutes > 0) Text("План работ: ${formatHours(project.plannedMinutes)} ч", color = WorkspaceTeal, style = MaterialTheme.typography.bodySmall)
             }
             OutlinedButton(onClick = { showDialog = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp)) {
-                Text(if (project.deadlineAt == null && project.nextAction.isBlank() && project.nextActionAt == null) "Добавить срок и действие" else "Изменить план")
+                Text(if (project.deadlineAt == null && project.nextAction.isBlank() && project.nextActionAt == null && project.plannedMinutes == 0) "Добавить план проекта" else "Изменить план")
             }
         }
     }
@@ -87,8 +89,8 @@ fun ProjectPlanningCard(
         ProjectPlanDialog(
             project = project,
             onDismiss = { showDialog = false },
-            onSave = { deadline, action, actionAt ->
-                onSave(deadline, action, actionAt, project.notes)
+            onSave = { deadline, action, actionAt, plannedMinutes ->
+                onSave(deadline, action, actionAt, project.notes, plannedMinutes)
                 showDialog = false
             },
             onPickDeadline = { current, callback -> pickDate(context, current, callback) },
@@ -101,13 +103,17 @@ fun ProjectPlanningCard(
 private fun ProjectPlanDialog(
     project: WorkProject,
     onDismiss: () -> Unit,
-    onSave: (Long?, String, Long?) -> Unit,
+    onSave: (Long?, String, Long?, Int) -> Unit,
     onPickDeadline: (Long?, (Long?) -> Unit) -> Unit,
     onPickActionAt: (Long?, (Long?) -> Unit) -> Unit,
 ) {
     var deadlineAt by remember(project.id) { mutableStateOf(project.deadlineAt) }
     var nextAction by remember(project.id) { mutableStateOf(project.nextAction) }
     var nextActionAt by remember(project.id) { mutableStateOf(project.nextActionAt) }
+    var plannedHours by remember(project.id) {
+        mutableStateOf(if (project.plannedMinutes == 0) "" else formatHours(project.plannedMinutes))
+    }
+    var error by remember(project.id) { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("План проекта") },
@@ -132,10 +138,23 @@ private fun ProjectPlanDialog(
                     Text(nextActionAt?.let { "Напомнить: ${formatProjectDateTime(it)}" } ?: "Добавить напоминание")
                 }
                 if (nextActionAt != null) TextButton(onClick = { nextActionAt = null }) { Text("Убрать напоминание") }
-                Text("Напоминание о сроке ставится на 09:00 выбранного дня, а напоминание о действии — на выбранное время. Android может немного сдвинуть его в режиме энергосбережения.", color = WorkspaceMuted, style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(
+                    value = plannedHours,
+                    onValueChange = { plannedHours = it.filter { char -> char.isDigit() || char == '.' || char == ',' }.take(8); error = "" },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("План, часов") },
+                    placeholder = { Text("Например, 12,5") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true,
+                )
+                if (error.isNotBlank()) Text(error, color = WorkspaceRed, style = MaterialTheme.typography.bodySmall)
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(deadlineAt, nextAction.trim(), nextActionAt) }) { Text("Сохранить") } },
+        confirmButton = { TextButton(onClick = {
+            val plannedMinutes = parsePlannedMinutes(plannedHours)
+            if (plannedMinutes == null) error = "Введите число от 0 до 8 760 часов."
+            else onSave(deadlineAt, nextAction.trim(), nextActionAt, plannedMinutes)
+        }) { Text("Сохранить") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } },
         properties = DialogProperties(usePlatformDefaultWidth = false),
         modifier = Modifier.fillMaxWidth(0.94f),
@@ -150,13 +169,12 @@ fun ProjectChecklistCard(
     onDelete: (String) -> Unit,
 ) {
     var showAddDialog by remember { mutableStateOf(false) }
-    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Card(colors = CardDefaults.cardColors(containerColor = SamuraiThemeRuntime.palette.surface), shape = RoundedCornerShape(14.dp)) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Задачи", color = WorkspaceInk, fontWeight = FontWeight.SemiBold)
                 Text("${tasks.count { it.completed }}/${tasks.size}", color = WorkspaceMuted, style = MaterialTheme.typography.bodySmall)
             }
-            if (tasks.isEmpty()) Text("Добавьте этапы работы и отмечайте выполненные.", color = WorkspaceMuted, style = MaterialTheme.typography.bodySmall)
             tasks.forEach { task ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = task.completed, onCheckedChange = { onToggle(task.id, it) })
@@ -192,14 +210,12 @@ fun ProjectExpensesCard(
     onDelete: (String) -> Unit,
 ) {
     var showAddDialog by remember { mutableStateOf(false) }
-    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+    Card(colors = CardDefaults.cardColors(containerColor = SamuraiThemeRuntime.palette.surface), shape = RoundedCornerShape(14.dp)) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Расходы и прибыль", color = WorkspaceInk, fontWeight = FontWeight.SemiBold)
             SummaryLine("Расходы по проекту", formatMoney(totalKopecks))
             SummaryLine("Плановая прибыль", formatMoney(plannedProfitKopecks), emphasized = true, negative = plannedProfitKopecks < 0)
             SummaryLine("Маржа от стоимости", "$plannedProfitMarginPercent%")
-            Text("Расчёт: стоимость проекта минус записанные расходы; налоги и ваше время сюда не входят.", color = WorkspaceMuted, style = MaterialTheme.typography.bodySmall)
-            if (expenses.isEmpty()) Text("Пока нет записанных затрат — например, домена, хостинга или подрядчика.", color = WorkspaceMuted, style = MaterialTheme.typography.bodySmall)
             expenses.forEach { expense ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -263,8 +279,8 @@ fun ClientQuickActionsCard(
     onOpenMap: () -> Unit,
     onCopyAddress: () -> Unit,
 ) {
-    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Card(colors = CardDefaults.cardColors(containerColor = SamuraiThemeRuntime.palette.surface), shape = RoundedCornerShape(14.dp)) {
+        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Быстрые действия", color = WorkspaceInk, fontWeight = FontWeight.SemiBold)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onCall, modifier = Modifier.weight(1f)) { Text("Позвонить") }
@@ -289,11 +305,9 @@ fun ProjectAttachmentsCard(
     onDelete: (ProjectAttachment) -> Unit,
 ) {
     var deleteTarget by remember { mutableStateOf<ProjectAttachment?>(null) }
-    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+    Card(colors = CardDefaults.cardColors(containerColor = SamuraiThemeRuntime.palette.surface), shape = RoundedCornerShape(14.dp)) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Файлы и фото", color = WorkspaceInk, fontWeight = FontWeight.SemiBold)
-            Text("PDF и изображения хранятся внутри приложения на этом устройстве.", color = WorkspaceMuted, style = MaterialTheme.typography.bodySmall)
-            if (attachments.isEmpty()) Text("Прикрепите договор, чек, скриншот или фото по проекту.", color = WorkspaceMuted, style = MaterialTheme.typography.bodySmall)
             attachments.forEach { attachment ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -329,29 +343,46 @@ private fun formatAttachmentSize(bytes: Long): String = when {
 }
 
 @Composable
-fun ProjectNotesCard(notes: String, onSave: (String) -> Unit) {
+fun ProjectNotesCard(
+    notes: String,
+    dictatedText: String,
+    onDictatedTextConsumed: () -> Unit,
+    onStartDictation: () -> Unit,
+    onSave: (String) -> Unit,
+) {
     var showDialog by remember { mutableStateOf(false) }
-    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    var draft by remember(notes) { mutableStateOf(notes) }
+    LaunchedEffect(dictatedText) {
+        if (dictatedText.isNotBlank()) {
+            draft = listOf(draft.trim(), dictatedText.trim()).filter(String::isNotBlank).joinToString("\n").take(5000)
+            showDialog = true
+            onDictatedTextConsumed()
+        }
+    }
+    Card(colors = CardDefaults.cardColors(containerColor = SamuraiThemeRuntime.palette.surface), shape = RoundedCornerShape(14.dp)) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Заметки", color = WorkspaceInk, fontWeight = FontWeight.SemiBold)
-            Text(notes.ifBlank { "Сохраните здесь требования, договорённости или важные детали проекта." }, color = if (notes.isBlank()) WorkspaceMuted else WorkspaceInk, style = MaterialTheme.typography.bodyMedium)
+            Text(notes.ifBlank { "Заметок нет" }, color = if (notes.isBlank()) WorkspaceMuted else WorkspaceInk, style = MaterialTheme.typography.bodyMedium)
             OutlinedButton(onClick = { showDialog = true }, modifier = Modifier.fillMaxWidth()) { Text(if (notes.isBlank()) "Добавить заметку" else "Изменить заметку") }
+            OutlinedButton(onClick = { draft = notes; showDialog = true; onStartDictation() }, modifier = Modifier.fillMaxWidth()) { Text("🎙  Добавить голосом") }
         }
     }
     if (showDialog) {
-        var draft by remember(notes) { mutableStateOf(notes) }
         AlertDialog(
             onDismissRequest = { showDialog = false },
             title = { Text("Заметки проекта") },
             text = {
-                OutlinedTextField(
-                    value = draft,
-                    onValueChange = { draft = it.take(5000) },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Требования и договорённости") },
-                    minLines = 4,
-                    maxLines = 8,
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = draft,
+                        onValueChange = { draft = it.take(5000) },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Требования и договорённости") },
+                        minLines = 4,
+                        maxLines = 8,
+                    )
+                    OutlinedButton(onClick = onStartDictation, modifier = Modifier.fillMaxWidth()) { Text("🎙  Продиктовать") }
+                }
             },
             confirmButton = { TextButton(onClick = { onSave(draft.trim()); showDialog = false }) { Text("Сохранить") } },
             dismissButton = { TextButton(onClick = { showDialog = false }) { Text("Отмена") } },
@@ -369,10 +400,9 @@ fun ProjectLinksCard(
     onDelete: (String) -> Unit,
 ) {
     var showAddDialog by remember { mutableStateOf(false) }
-    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Card(colors = CardDefaults.cardColors(containerColor = SamuraiThemeRuntime.palette.surface), shape = RoundedCornerShape(14.dp)) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Важные ссылки", color = WorkspaceInk, fontWeight = FontWeight.SemiBold)
-            if (links.isEmpty()) Text("Добавьте, например, макет, тестовый сайт или панель хостинга.", color = WorkspaceMuted, style = MaterialTheme.typography.bodySmall)
             links.forEach { link ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f).clickable { onOpen(link.url) }) {

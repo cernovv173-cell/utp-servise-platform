@@ -142,12 +142,16 @@ class BackupSyncWorker(
         var encryptedFile: File? = null
         try {
             val database = LocalDatabase(context)
-            val backupManager = LocalBackupManager(context)
-            encryptedFile = backupManager.createEncryptedTemporaryFile(database, passphrase)
-            WebUchetUpdateClient.uploadEncryptedBackup(token, encryptedFile)
-            backupManager.deleteLegacyLocalBackup()
-            stateStore.markSuccess()
-            Result.success()
+            try {
+                val backupManager = LocalBackupManager(context)
+                encryptedFile = backupManager.createEncryptedTemporaryFile(database, passphrase)
+                WebUchetUpdateClient.uploadEncryptedBackup(token, encryptedFile)
+                backupManager.deleteLegacyLocalBackup()
+                stateStore.markSuccess()
+                Result.success()
+            } finally {
+                database.close()
+            }
         } catch (failure: WebUchetUpdateException) {
             if (failure.isAuthenticationRejected) {
                 UpdateSessionStore(context).clear()

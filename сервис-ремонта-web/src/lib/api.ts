@@ -167,6 +167,95 @@ export type WebUchetBackupsInfo = {
   retentionLimit: number;
 };
 
+export type SamuraiWorkspaceClientInteraction = {
+  id: string;
+  summary: string;
+  happenedAt: string;
+  nextAction: string;
+  reminderAt: string | null;
+};
+
+export type SamuraiWorkspaceClientRenewal = {
+  id: string;
+  serviceName: string;
+  dueAt: string;
+  priceKopecks: string;
+  intervalMonths: number | null;
+  notes: string;
+};
+
+export type SamuraiWorkspaceClientContact = {
+  id: string;
+  name: string;
+  phone: string;
+};
+
+export type SamuraiWorkspaceReminderRepeatRule = "NONE" | "DAILY" | "WEEKLY" | "MONTHLY";
+
+export type SamuraiWorkspaceReminder = {
+  id: string;
+  title: string;
+  dueAt: string;
+  repeatAnchorAt: string;
+  repeatRule: SamuraiWorkspaceReminderRepeatRule;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type SamuraiWorkspaceClientDetails = {
+  pipelineStage: "NEW" | "CONTACT" | "ESTIMATE_SENT" | "IN_PROGRESS" | "COMPLETED";
+  notes: string;
+  interactions: SamuraiWorkspaceClientInteraction[];
+  renewals: SamuraiWorkspaceClientRenewal[];
+  contacts: SamuraiWorkspaceClientContact[];
+};
+
+export type SamuraiWorkspaceProjectPayment = {
+  id: string;
+  amountKopecks: string;
+  kind: "ADVANCE" | "PARTIAL" | "FINAL";
+  paidAt: string;
+  note: string;
+};
+
+export type SamuraiWorkspaceProjectExpense = {
+  id: string;
+  title: string;
+  amountKopecks: string;
+  spentAt: string;
+};
+
+export type SamuraiWorkspaceProjectTask = {
+  id: string;
+  title: string;
+  completed: boolean;
+  createdAt: string;
+};
+
+export type SamuraiWorkspaceProjectLink = { id: string; title: string; url: string };
+
+export type SamuraiWorkspaceProjectTimeEntry = {
+  id: string;
+  startedAt: string;
+  endedAt: string | null;
+  note: string;
+};
+
+export type SamuraiWorkspaceEstimateItem = {
+  id: string;
+  title: string;
+  amountKopecks: string;
+};
+
+export type SamuraiWorkspaceProjectDetails = {
+  payments: SamuraiWorkspaceProjectPayment[];
+  expenses: SamuraiWorkspaceProjectExpense[];
+  tasks: SamuraiWorkspaceProjectTask[];
+  links: SamuraiWorkspaceProjectLink[];
+  timeEntries: SamuraiWorkspaceProjectTimeEntry[];
+  estimateItems: SamuraiWorkspaceEstimateItem[];
+};
+
 export type SamuraiWorkspaceClient = {
   id: string;
   name: string;
@@ -176,6 +265,8 @@ export type SamuraiWorkspaceClient = {
   createdAt: string;
   updatedAt: string;
   revision: number;
+  details: SamuraiWorkspaceClientDetails;
+  detailsRevision: number;
 };
 
 export type SamuraiWorkspaceProject = {
@@ -195,6 +286,8 @@ export type SamuraiWorkspaceProject = {
   websiteMonitoringEnabled: boolean;
   updatedAt: string;
   revision: number;
+  details: SamuraiWorkspaceProjectDetails;
+  detailsRevision: number;
 };
 
 export type SamuraiWorkspaceSnapshot = {
@@ -2721,6 +2814,44 @@ export const cleanupAdminWebUchetBackups = (token: string) =>
 export const getAdminSamuraiWorkspace = (token: string, signal?: AbortSignal) =>
   apiRequest<SamuraiWorkspaceSnapshot>("/admin/samurai-workspace", token, { signal });
 
+export const getAdminSamuraiReminders = (token: string, signal?: AbortSignal) =>
+  apiRequest<{ reminders: SamuraiWorkspaceReminder[] }>(
+    "/admin/samurai-workspace/reminders",
+    token,
+    { signal },
+  );
+
+export const createAdminSamuraiReminder = (
+  token: string,
+  input: {
+    title: string;
+    dueAt: string;
+    repeatRule: SamuraiWorkspaceReminderRepeatRule;
+  },
+) =>
+  apiRequest<{ reminder: SamuraiWorkspaceReminder }>("/admin/samurai-workspace/reminders", token, {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+
+export const updateAdminSamuraiReminder = (
+  token: string,
+  reminderId: string,
+  input: { action: "snooze" } | { action: "done"; nextDueAt: string | null },
+) =>
+  apiRequest<{ reminder: SamuraiWorkspaceReminder | null; deleted: boolean }>(
+    `/admin/samurai-workspace/reminders/${encodeURIComponent(reminderId)}`,
+    token,
+    { method: "PATCH", body: JSON.stringify(input) },
+  );
+
+export const deleteAdminSamuraiReminder = (token: string, reminderId: string) =>
+  apiRequest<{ deleted: true }>(
+    `/admin/samurai-workspace/reminders/${encodeURIComponent(reminderId)}`,
+    token,
+    { method: "DELETE" },
+  );
+
 export const createAdminSamuraiClient = (
   token: string,
   input: Pick<SamuraiWorkspaceClient, "name" | "phone" | "website" | "address">,
@@ -2729,6 +2860,30 @@ export const createAdminSamuraiClient = (
     method: "POST",
     body: JSON.stringify(input),
   });
+
+export const updateAdminSamuraiClient = (
+  token: string,
+  clientId: string,
+  input: Pick<SamuraiWorkspaceClient, "name" | "phone" | "website" | "address"> & {
+    expectedRevision: number;
+  },
+) =>
+  apiRequest<{ client: SamuraiWorkspaceClient }>(
+    `/admin/samurai-workspace/clients/${encodeURIComponent(clientId)}`,
+    token,
+    { method: "PATCH", body: JSON.stringify(input) },
+  );
+
+export const updateAdminSamuraiClientDetails = (
+  token: string,
+  clientId: string,
+  input: { expectedDetailsRevision: number; details: SamuraiWorkspaceClientDetails },
+) =>
+  apiRequest<{ client: SamuraiWorkspaceClient }>(
+    `/admin/samurai-workspace/clients/${encodeURIComponent(clientId)}/details`,
+    token,
+    { method: "PATCH", body: JSON.stringify(input) },
+  );
 
 export const createAdminSamuraiProject = (
   token: string,
@@ -2740,12 +2895,47 @@ export const createAdminSamuraiProject = (
     nextAction?: string;
     nextActionAt?: string | null;
     notes?: string;
+    plannedMinutes?: number;
+    initialTasks?: string[];
   },
 ) =>
   apiRequest<{ project: SamuraiWorkspaceProject }>("/admin/samurai-workspace/projects", token, {
     method: "POST",
     body: JSON.stringify(input),
   });
+
+export const updateAdminSamuraiProject = (
+  token: string,
+  projectId: string,
+  input: {
+    expectedRevision: number;
+    title: string;
+    totalKopecks: string;
+    status: SamuraiWorkspaceProject["status"];
+    deadlineAt: string | null;
+    nextAction: string;
+    nextActionAt: string | null;
+    notes: string;
+    plannedMinutes: number;
+    estimateStage: SamuraiWorkspaceProject["estimateStage"];
+  },
+) =>
+  apiRequest<{ project: SamuraiWorkspaceProject }>(
+    `/admin/samurai-workspace/projects/${encodeURIComponent(projectId)}`,
+    token,
+    { method: "PATCH", body: JSON.stringify(input) },
+  );
+
+export const updateAdminSamuraiProjectDetails = (
+  token: string,
+  projectId: string,
+  input: { expectedDetailsRevision: number; details: SamuraiWorkspaceProjectDetails },
+) =>
+  apiRequest<{ project: SamuraiWorkspaceProject }>(
+    `/admin/samurai-workspace/projects/${encodeURIComponent(projectId)}/details`,
+    token,
+    { method: "PATCH", body: JSON.stringify(input) },
+  );
 
 export const updateAdminSamuraiProjectPlan = (
   token: string,

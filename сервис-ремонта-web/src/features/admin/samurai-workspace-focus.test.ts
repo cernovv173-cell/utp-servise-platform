@@ -24,6 +24,15 @@ const project = (
   websiteMonitoringEnabled: false,
   updatedAt: "2026-12-01T00:00:00.000Z",
   revision: 1,
+  details: {
+    payments: [],
+    expenses: [],
+    tasks: [],
+    links: [],
+    timeEntries: [],
+    estimateItems: [],
+  },
+  detailsRevision: 1,
   ...overrides,
 });
 

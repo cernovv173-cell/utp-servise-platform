@@ -37,7 +37,7 @@ const adminTools: Array<{
   {
     to: "/admin/web-uchet",
     title: "Жизнь самурая",
-    description: "Карточки клиентов, новые проекты и синхронизация",
+    description: "Клиенты, проекты, работа, оплаты и денежный календарь",
     icon: Calculator,
     fullAdminOnly: true,
   },

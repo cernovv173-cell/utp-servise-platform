@@ -18,19 +18,22 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import ru.utp.webuchet.data.BackupEncryption
 import ru.utp.webuchet.data.BackupPassphraseStore
 import ru.utp.webuchet.data.BackupSyncScheduler
@@ -45,21 +48,27 @@ import ru.utp.webuchet.data.STATUS_QUEUED
 import ru.utp.webuchet.data.STATUS_RUNNING
 import ru.utp.webuchet.data.STATUS_SUCCESS
 import ru.utp.webuchet.data.STATUS_WAITING_RETRY
+import ru.utp.webuchet.data.RemoteEncryptedBackup
 import ru.utp.webuchet.data.UpdateSessionStore
+import ru.utp.webuchet.data.WebUchetUpdateClient
+import ru.utp.webuchet.data.WebUchetUpdateException
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private val BackupMuted = Color(0xFF67747A)
-private val BackupTeal = Color(0xFF4E766F)
-private val BackupInk = Color(0xFF222D35)
+private val BackupMuted get() = SamuraiThemeRuntime.palette.muted
+private val BackupTeal get() = SamuraiThemeRuntime.palette.primary
+private val BackupInk get() = SamuraiThemeRuntime.palette.ink
 
 @Composable
 internal fun BackupAutoSyncFeature(
     sessionStore: UpdateSessionStore,
     passphraseStore: BackupPassphraseStore,
+    onRemoteBackupReady: (File) -> Unit,
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val stateStore = remember(context) { BackupSyncStateStore(context) }
     var state by remember { mutableStateOf(stateStore.read()) }
     var hasAdminSession by remember { mutableStateOf(!sessionStore.readToken().isNullOrBlank()) }
@@ -68,6 +77,9 @@ internal fun BackupAutoSyncFeature(
     var passphrase by remember { mutableStateOf("") }
     var confirmPassphrase by remember { mutableStateOf("") }
     var actionError by remember { mutableStateOf<String?>(null) }
+    var remoteBackups by remember { mutableStateOf<List<RemoteEncryptedBackup>>(emptyList()) }
+    var isLoadingRemoteBackups by remember { mutableStateOf(false) }
+    var downloadingBackupId by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(context) {
         while (isActive) {
@@ -80,23 +92,13 @@ internal fun BackupAutoSyncFeature(
 
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(14.dp),
     ) {
         Column(
-            modifier = Modifier.padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(11.dp),
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text("Зашифрованная копия на OneDash", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text(
-                "После включения приложение создаёт копию после изменений и отправляет её по Wi‑Fi. На сервер попадает только шифротекст; парольная фраза остаётся на телефоне.",
-                color = BackupMuted,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            Text(
-                "Фраза хранится на этом телефоне в зашифрованном виде для автоматической работы. Запишите её отдельно: после потери или сброса телефона серверная копия без неё не восстановится.",
-                color = BackupTeal,
-                style = MaterialTheme.typography.bodySmall,
-            )
+            Text("Копия на OneDash", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
 
             state.lastSuccessAt?.let { timestamp ->
                 Text(
@@ -162,7 +164,7 @@ internal fun BackupAutoSyncFeature(
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(14.dp),
                     ) {
-                        Text("Включить автокопирование")
+                        Text("Включить")
                     }
                     if (hasReadablePassphrase && hasAdminSession) {
                         OutlinedButton(
@@ -179,15 +181,72 @@ internal fun BackupAutoSyncFeature(
                     }
                 }
             }
-            if (!hasAdminSession) {
-                Text("После входа синхронизация возобновится автоматически, если она включена.", color = BackupMuted, style = MaterialTheme.typography.bodySmall)
+            OutlinedButton(
+                onClick = {
+                    val token = sessionStore.readToken().orEmpty()
+                    if (token.isBlank()) {
+                        actionError = "Сначала войдите в аккаунт полного администратора."
+                    } else {
+                        isLoadingRemoteBackups = true
+                        actionError = null
+                        scope.launch {
+                            val result = withContext(Dispatchers.IO) { runCatching { WebUchetUpdateClient.listEncryptedBackups(token) } }
+                            result.fold(
+                                onSuccess = { remoteBackups = it; if (it.isEmpty()) actionError = "На OneDash пока нет сохранённых копий." },
+                                onFailure = { failure ->
+                                    if ((failure as? WebUchetUpdateException)?.isAuthenticationRejected == true) {
+                                        sessionStore.clear()
+                                        BackupSyncScheduler.cancel(context)
+                                        hasAdminSession = false
+                                    }
+                                    actionError = failure.message ?: "Не удалось загрузить список копий."
+                                },
+                            )
+                            isLoadingRemoteBackups = false
+                        }
+                    }
+                },
+                enabled = hasAdminSession && !isLoadingRemoteBackups && downloadingBackupId == null,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(if (isLoadingRemoteBackups) "Загружаем список…" else "Показать копии с OneDash")
             }
-            if (state.enabled) {
-                Text(
-                    "Отключение останавливает будущую отправку, но не удаляет уже сохранённые копии. Для запуска в фоне нужен Wi‑Fi; кнопка ручной отправки использует любое доступное соединение.",
-                    color = BackupMuted,
-                    style = MaterialTheme.typography.bodySmall,
-                )
+            remoteBackups.forEach { remote ->
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text(formatRemoteBackupTimestamp(remote.createdAt), color = BackupInk, fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodySmall)
+                        Text(formatRemoteBackupSize(remote.sizeBytes), color = BackupMuted, style = MaterialTheme.typography.labelSmall)
+                    }
+                    TextButton(
+                        enabled = downloadingBackupId == null,
+                        onClick = {
+                            val token = sessionStore.readToken().orEmpty()
+                            if (token.isBlank()) {
+                                actionError = "Сессия администратора завершилась. Войдите снова."
+                            } else {
+                                downloadingBackupId = remote.id
+                                actionError = null
+                                scope.launch {
+                                    val result = withContext(Dispatchers.IO) {
+                                        runCatching { WebUchetUpdateClient.downloadEncryptedBackup(token, remote, context.cacheDir) }
+                                    }
+                                    result.fold(
+                                        onSuccess = onRemoteBackupReady,
+                                        onFailure = { failure ->
+                                            if ((failure as? WebUchetUpdateException)?.isAuthenticationRejected == true) {
+                                                sessionStore.clear()
+                                                BackupSyncScheduler.cancel(context)
+                                                hasAdminSession = false
+                                            }
+                                            actionError = failure.message ?: "Не удалось скачать копию."
+                                        },
+                                    )
+                                    downloadingBackupId = null
+                                }
+                            }
+                        },
+                    ) { Text(if (downloadingBackupId == remote.id) "Загрузка…" else "Подготовить") }
+                }
             }
         }
     }
@@ -274,3 +333,10 @@ private fun syncStatusLabel(state: BackupSyncState): String = when (state.status
 
 private fun formatBackupTimestamp(timestamp: Long): String =
     SimpleDateFormat("d MMM yyyy, HH:mm", Locale("ru", "RU")).format(Date(timestamp))
+
+private fun formatRemoteBackupTimestamp(value: String): String = runCatching {
+    SimpleDateFormat("d MMM yyyy, HH:mm", Locale("ru", "RU")).format(java.time.Instant.parse(value).toEpochMilli().let(::Date))
+}.getOrElse { "Дата копии неизвестна" }
+
+private fun formatRemoteBackupSize(bytes: Long): String =
+    if (bytes < 1024L * 1024L) "${bytes / 1024L} КБ" else String.format(Locale("ru", "RU"), "%.1f МБ", bytes / (1024.0 * 1024.0))

@@ -3,6 +3,10 @@ import { createFileRoute } from "@tanstack/react-router";
 import { AppShell, PageTitle, SectionCard } from "@/components/app-shell";
 
 import { AdminBackLink } from "@/features/admin/admin-back-link";
+import {
+  SamuraiWorkspaceBoundaryNote,
+  SamuraiWorkspaceNavigation,
+} from "@/features/admin/samurai-workspace-chrome";
 import { WebUchetApkManagement } from "@/features/admin/web-uchet-apk-management";
 import { WebUchetBackupManagement } from "@/features/admin/web-uchet-backup-management";
 import { useAuth } from "@/features/auth/auth-context";
@@ -22,6 +26,8 @@ const AdminWebUchetFilesPage = () => {
       />
       {isFullAdmin ? (
         <div className="space-y-4">
+          <SamuraiWorkspaceNavigation />
+          <SamuraiWorkspaceBoundaryNote />
           <WebUchetApkManagement />
           <WebUchetBackupManagement />
         </div>

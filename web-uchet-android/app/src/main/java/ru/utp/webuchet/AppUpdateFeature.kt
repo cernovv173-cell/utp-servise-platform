@@ -198,21 +198,12 @@ internal fun AppUpdateFeature(
             )
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(14.dp),
             ) {
                 Column(
-                    modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp),
                 ) {
-                    Text(
-                        "Закрытая проверка для администратора",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        "Данные клиентов, проектов, оплат и чеков остаются на телефоне. Если отдельно включить автокопирование, на OneDash отправляется только зашифрованный файл .wubak; парольная фраза не отправляется. Сайт также проверяет наличие обновлений APK.",
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
 
                     if (token == null) {
                         OutlinedTextField(
@@ -282,17 +273,9 @@ internal fun AppUpdateFeature(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(14.dp),
                         ) {
-                            Text(if (isLoggingIn) "Входим…" else "Войти и включить проверку")
+                            Text(if (isLoggingIn) "Входим…" else "Войти")
                         }
-                        Text(
-                            "Нужен полный аккаунт администратора сайта. Пароль не сохраняется; токен доступа хранится зашифрованным на телефоне.",
-                            style = MaterialTheme.typography.bodySmall,
-                        )
                     } else {
-                        Text(
-                            "Аккаунт подключён. Проверка выполняется при запуске приложения; для установки Android попросит отдельное подтверждение.",
-                            style = MaterialTheme.typography.bodySmall,
-                        )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(
                                 onClick = {

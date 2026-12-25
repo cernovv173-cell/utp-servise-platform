@@ -11,6 +11,11 @@ import {
   getAuthenticatedUser,
 } from "../auth/auth.middleware.js";
 import { isFullAdmin } from "../auth/staff-permissions.js";
+import {
+  type RegionalWebsiteChecker,
+  createRegionalWebsiteChecker,
+  regionalWebsiteCheckRequestSchema,
+} from "./regional-website-check.js";
 
 const PAIRING_CODE_TTL_MS = 5 * 60 * 1000;
 const pairingCodeSchema = z
@@ -38,6 +43,11 @@ const createProjectSchema = z
     nextAction: z.string().trim().max(500).default(""),
     nextActionAt: z.string().datetime().nullable().optional(),
     notes: z.string().trim().max(5000).default(""),
+    plannedMinutes: z.number().int().min(0).max(525_600).default(0),
+    initialTasks: z
+      .array(z.string().trim().min(1).max(240))
+      .max(100)
+      .default([]),
   })
   .strict();
 const updateProjectPlanSchema = z
@@ -47,8 +57,163 @@ const updateProjectPlanSchema = z
     nextActionAt: z.string().datetime().nullable(),
   })
   .strict();
+const updateProjectSchema = z
+  .object({
+    expectedRevision: z.number().int().min(1).max(2_147_483_646),
+    title: z.string().trim().min(1).max(160),
+    totalKopecks: z.string().regex(/^[1-9]\d{0,15}$/u),
+    status: z.enum(["ACCEPTED", "REVISION", "COMPLETED"]),
+    deadlineAt: z.string().datetime().nullable(),
+    nextAction: z.string().trim().max(500),
+    nextActionAt: z.string().datetime().nullable(),
+    notes: z.string().trim().max(5000),
+    plannedMinutes: z.number().int().min(0).max(525_600),
+    estimateStage: z.enum(["DRAFT", "SENT", "APPROVED", "INVOICE_SENT"]),
+  })
+  .strict();
+const updateClientSchema = z
+  .object({
+    expectedRevision: z.number().int().min(1).max(2_147_483_646),
+    name: z.string().trim().min(1).max(120),
+    phone: phoneSchema,
+    website: z.string().trim().max(255),
+    address: z.string().trim().max(500),
+  })
+  .strict();
+const clientInteractionSchema = z
+  .object({
+    id: z.string().uuid(),
+    summary: z.string().trim().min(1).max(1000),
+    happenedAt: z.string().datetime(),
+    nextAction: z.string().trim().max(500).default(""),
+    reminderAt: z.string().datetime().nullable().default(null),
+  })
+  .strict();
+const clientRenewalSchema = z
+  .object({
+    id: z.string().uuid(),
+    serviceName: z.string().trim().min(1).max(160),
+    dueAt: z.string().datetime(),
+    priceKopecks: z
+      .string()
+      .regex(/^(0|[1-9]\d{0,15})$/u)
+      .default("0"),
+    intervalMonths: z.number().int().min(1).max(120).nullable().default(null),
+    notes: z.string().trim().max(500).default(""),
+  })
+  .strict();
+const clientContactSchema = z
+  .object({
+    id: z.string().uuid(),
+    name: z.string().trim().min(1).max(120),
+    phone: z
+      .string()
+      .trim()
+      .min(5)
+      .max(40)
+      .refine((phone) => phone.replace(/\D/gu, "").length >= 5),
+  })
+  .strict();
+const clientDetailsSchema = z
+  .object({
+    pipelineStage: z
+      .enum(["NEW", "CONTACT", "ESTIMATE_SENT", "IN_PROGRESS", "COMPLETED"])
+      .default("NEW"),
+    notes: z.string().trim().max(3000).default(""),
+    interactions: z.array(clientInteractionSchema).max(300).default([]),
+    renewals: z.array(clientRenewalSchema).max(100).default([]),
+    contacts: z.array(clientContactSchema).max(50).default([]),
+  })
+  .strict();
+const projectPaymentSchema = z
+  .object({
+    id: z.string().uuid(),
+    amountKopecks: z.string().regex(/^[1-9]\d{0,15}$/u),
+    kind: z.enum(["ADVANCE", "PARTIAL", "FINAL"]),
+    paidAt: z.string().datetime(),
+    note: z.string().trim().max(500).default(""),
+  })
+  .strict();
+const projectExpenseSchema = z
+  .object({
+    id: z.string().uuid(),
+    title: z.string().trim().min(1).max(160),
+    amountKopecks: z.string().regex(/^[1-9]\d{0,15}$/u),
+    spentAt: z.string().datetime(),
+  })
+  .strict();
+const projectTaskSchema = z
+  .object({
+    id: z.string().uuid(),
+    title: z.string().trim().min(1).max(240),
+    completed: z.boolean().default(false),
+    createdAt: z.string().datetime(),
+  })
+  .strict();
+const projectLinkSchema = z
+  .object({
+    id: z.string().uuid(),
+    title: z.string().trim().min(1).max(120),
+    url: z.string().url().max(1000),
+  })
+  .strict();
+const projectTimeEntrySchema = z
+  .object({
+    id: z.string().uuid(),
+    startedAt: z.string().datetime(),
+    endedAt: z.string().datetime().nullable(),
+    note: z.string().trim().max(500).default(""),
+  })
+  .strict();
+const estimateItemSchema = z
+  .object({
+    id: z.string().uuid(),
+    title: z.string().trim().min(1).max(160),
+    amountKopecks: z.string().regex(/^[1-9]\d{0,15}$/u),
+  })
+  .strict();
+const projectDetailsSchema = z
+  .object({
+    payments: z.array(projectPaymentSchema).max(300).default([]),
+    expenses: z.array(projectExpenseSchema).max(300).default([]),
+    tasks: z.array(projectTaskSchema).max(300).default([]),
+    links: z.array(projectLinkSchema).max(100).default([]),
+    timeEntries: z.array(projectTimeEntrySchema).max(1000).default([]),
+    estimateItems: z.array(estimateItemSchema).max(100).default([]),
+  })
+  .strict();
+const updateClientDetailsSchema = z
+  .object({
+    expectedDetailsRevision: z.number().int().min(1).max(2_147_483_646),
+    details: clientDetailsSchema,
+  })
+  .strict();
+const updateProjectDetailsSchema = z
+  .object({
+    expectedDetailsRevision: z.number().int().min(1).max(2_147_483_646),
+    details: projectDetailsSchema,
+  })
+  .strict();
+const clientParamsSchema = z.object({ clientId: z.string().uuid() }).strict();
 const projectParamsSchema = z.object({ projectId: z.string().uuid() }).strict();
 const dateTimeSchema = z.string().datetime();
+const reminderRepeatRuleSchema = z.enum(["NONE", "DAILY", "WEEKLY", "MONTHLY"]);
+const createReminderSchema = z
+  .object({
+    title: z.string().trim().min(1).max(180),
+    dueAt: dateTimeSchema,
+    repeatRule: reminderRepeatRuleSchema,
+  })
+  .strict();
+const reminderParamsSchema = z
+  .object({ reminderId: z.string().uuid() })
+  .strict();
+const reminderActionSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("snooze") }).strict(),
+  z
+    .object({ action: z.literal("done"), nextDueAt: dateTimeSchema.nullable() })
+    .strict(),
+]);
 const syncClientSchema = clientFieldsSchema
   .extend({
     id: z.string().uuid(),
@@ -326,14 +491,60 @@ const sameProject = (
 };
 
 const toDate = (value?: string | null) => (value ? new Date(value) : null);
+const mapReminder = (reminder: {
+  id: string;
+  title: string;
+  dueAt: Date;
+  repeatAnchorAt: Date;
+  repeatRule: string;
+  createdAt: Date;
+  updatedAt: Date;
+}) => ({
+  id: reminder.id,
+  title: reminder.title,
+  dueAt: reminder.dueAt.toISOString(),
+  repeatAnchorAt: reminder.repeatAnchorAt.toISOString(),
+  repeatRule: reminder.repeatRule,
+  createdAt: reminder.createdAt.toISOString(),
+  updatedAt: reminder.updatedAt.toISOString(),
+});
+const mapAdminClient = (
+  client: Parameters<typeof mapClient>[0] & {
+    webDetails?: Prisma.JsonValue;
+    webDetailsRevision?: number;
+  },
+) => ({
+  ...mapClient(client),
+  details: clientDetailsSchema.parse(client.webDetails ?? {}),
+  detailsRevision: client.webDetailsRevision ?? 1,
+});
+const mapAdminProject = (
+  project: Parameters<typeof mapProject>[0] & {
+    webDetails?: Prisma.JsonValue;
+    webDetailsRevision?: number;
+    client: { name: string };
+  },
+) => ({
+  ...mapProject(project),
+  clientName: project.client.name,
+  details: projectDetailsSchema.parse(project.webDetails ?? {}),
+  detailsRevision: project.webDetailsRevision ?? 1,
+});
+
+type CreateSamuraiWorkspaceRouterOptions = {
+  readonly regionalWebsiteChecker?: RegionalWebsiteChecker;
+};
 
 export const createSamuraiWorkspaceRouter = (
   database: DatabaseClient,
+  options: CreateSamuraiWorkspaceRouterOptions = {},
 ): Router => {
   const router = Router();
   const requireAuth = createRequireAuth(database);
   const requireFullAdmin = [requireAuth, fullAdminOnly];
   const requireSyncDevice = createRequireSyncDevice(database);
+  const checkWebsiteByRegion =
+    options.regionalWebsiteChecker ?? createRegionalWebsiteChecker();
 
   router.get(
     "/admin/samurai-workspace",
@@ -353,12 +564,142 @@ export const createSamuraiWorkspaceRouter = (
       ]);
       response.setHeader("Cache-Control", "private, no-store");
       response.json({
-        clients: clients.map(mapClient),
-        projects: projects.map((project) => ({
-          ...mapProject(project),
-          clientName: project.client.name,
-        })),
+        clients: clients.map(mapAdminClient),
+        projects: projects.map(mapAdminProject),
       });
+    },
+  );
+
+  router.get(
+    "/admin/samurai-workspace/reminders",
+    ...requireFullAdmin,
+    async (_request, response) => {
+      const ownerUserId = getAuthenticatedUser(response).id;
+      const reminders = await database.samuraiWorkspaceReminder.findMany({
+        where: { ownerUserId },
+        orderBy: [{ dueAt: "asc" }, { createdAt: "asc" }],
+        take: 500,
+      });
+      response.setHeader("Cache-Control", "private, no-store");
+      response.json({ reminders: reminders.map(mapReminder) });
+    },
+  );
+
+  router.post(
+    "/admin/samurai-workspace/reminders",
+    ...requireFullAdmin,
+    async (request, response) => {
+      const input = parseBody(createReminderSchema, request.body);
+      const ownerUserId = getAuthenticatedUser(response).id;
+      const dueAt = new Date(input.dueAt);
+      if (dueAt.getTime() <= Date.now()) {
+        throw new HttpError(
+          400,
+          "SAMURAI_REMINDER_MUST_BE_FUTURE",
+          "Выберите время напоминания в будущем.",
+        );
+      }
+      const reminder = await database.samuraiWorkspaceReminder.create({
+        data: {
+          id: randomUUID(),
+          ownerUserId,
+          title: input.title,
+          dueAt,
+          repeatAnchorAt: dueAt,
+          repeatRule: input.repeatRule,
+        },
+      });
+      response.status(201).json({ reminder: mapReminder(reminder) });
+    },
+  );
+
+  router.patch(
+    "/admin/samurai-workspace/reminders/:reminderId",
+    ...requireFullAdmin,
+    async (request, response) => {
+      const { reminderId } = parseBody(reminderParamsSchema, request.params);
+      const input = parseBody(reminderActionSchema, request.body);
+      const ownerUserId = getAuthenticatedUser(response).id;
+      const current = await database.samuraiWorkspaceReminder.findFirst({
+        where: { id: reminderId, ownerUserId },
+      });
+      if (!current)
+        throw new HttpError(
+          404,
+          "SAMURAI_REMINDER_NOT_FOUND",
+          "Напоминание не найдено.",
+        );
+
+      if (input.action === "done" && current.repeatRule === "NONE") {
+        if (input.nextDueAt !== null) {
+          throw new HttpError(
+            400,
+            "INVALID_REMINDER_OCCURRENCE",
+            "Для одноразового напоминания не задаётся повтор.",
+          );
+        }
+        const deleted = await database.samuraiWorkspaceReminder.deleteMany({
+          where: { id: reminderId, ownerUserId },
+        });
+        if (deleted.count !== 1)
+          throw new HttpError(
+            409,
+            "SAMURAI_REMINDER_CHANGED",
+            "Напоминание уже изменилось. Обновите страницу.",
+          );
+        response.json({ reminder: null, deleted: true });
+        return;
+      }
+
+      const dueAt =
+        input.action === "snooze"
+          ? new Date(Date.now() + 10 * 60_000)
+          : input.nextDueAt
+            ? new Date(input.nextDueAt)
+            : null;
+      if (!dueAt || dueAt.getTime() <= Date.now()) {
+        throw new HttpError(
+          400,
+          "INVALID_REMINDER_OCCURRENCE",
+          "Для повторяющегося напоминания укажите следующее время в будущем.",
+        );
+      }
+      const updated = await database.samuraiWorkspaceReminder.updateMany({
+        where: { id: reminderId, ownerUserId, dueAt: current.dueAt },
+        data: { dueAt },
+      });
+      if (updated.count !== 1)
+        throw new HttpError(
+          409,
+          "SAMURAI_REMINDER_CHANGED",
+          "Напоминание уже изменилось. Обновите страницу.",
+        );
+      const reminder = await database.samuraiWorkspaceReminder.findFirst({
+        where: { id: reminderId, ownerUserId },
+      });
+      response.json({
+        reminder: reminder ? mapReminder(reminder) : null,
+        deleted: false,
+      });
+    },
+  );
+
+  router.delete(
+    "/admin/samurai-workspace/reminders/:reminderId",
+    ...requireFullAdmin,
+    async (request, response) => {
+      const { reminderId } = parseBody(reminderParamsSchema, request.params);
+      const ownerUserId = getAuthenticatedUser(response).id;
+      const deleted = await database.samuraiWorkspaceReminder.deleteMany({
+        where: { id: reminderId, ownerUserId },
+      });
+      if (deleted.count !== 1)
+        throw new HttpError(
+          404,
+          "SAMURAI_REMINDER_NOT_FOUND",
+          "Напоминание не найдено.",
+        );
+      response.json({ deleted: true });
     },
   );
 
@@ -380,7 +721,7 @@ export const createSamuraiWorkspaceRouter = (
         const client = await database.samuraiWorkspaceClient.create({
           data: { id: randomUUID(), ownerUserId, ...input, phoneKey },
         });
-        response.status(201).json({ client: mapClient(client) });
+        response.status(201).json({ client: mapAdminClient(client) });
       } catch (error) {
         if (
           error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -409,7 +750,7 @@ export const createSamuraiWorkspaceRouter = (
           "SAMURAI_CLIENT_NOT_FOUND",
           "Клиент не найден.",
         );
-      const project = await database.samuraiWorkspaceProject.create({
+      const created = await database.samuraiWorkspaceProject.create({
         data: {
           id: randomUUID(),
           ownerUserId,
@@ -421,9 +762,235 @@ export const createSamuraiWorkspaceRouter = (
           nextAction: input.nextAction,
           nextActionAt: toDate(input.nextActionAt),
           notes: input.notes,
+          plannedMinutes: input.plannedMinutes,
+          webDetails: {
+            payments: [],
+            expenses: [],
+            tasks: input.initialTasks.map((title) => ({
+              id: randomUUID(),
+              title,
+              completed: false,
+              createdAt: new Date().toISOString(),
+            })),
+            links: [],
+            timeEntries: [],
+            estimateItems: [],
+          } satisfies Prisma.InputJsonValue,
         },
       });
-      response.status(201).json({ project: mapProject(project) });
+      const project = await database.samuraiWorkspaceProject.findFirst({
+        where: { id: created.id, ownerUserId },
+        include: { client: { select: { name: true } } },
+      });
+      if (!project)
+        throw new HttpError(
+          404,
+          "SAMURAI_PROJECT_NOT_FOUND",
+          "Проект не найден.",
+        );
+      response.status(201).json({ project: mapAdminProject(project) });
+    },
+  );
+
+  router.patch(
+    "/admin/samurai-workspace/clients/:clientId",
+    ...requireFullAdmin,
+    async (request, response) => {
+      const { clientId } = parseBody(clientParamsSchema, request.params);
+      const input = parseBody(updateClientSchema, request.body);
+      const ownerUserId = getAuthenticatedUser(response).id;
+      const phoneKey = normalizePhoneKey(input.phone);
+      if (phoneKey.length < 5) {
+        throw new HttpError(
+          400,
+          "INVALID_PHONE",
+          "Укажите корректный номер телефона.",
+        );
+      }
+      const current = await database.samuraiWorkspaceClient.findFirst({
+        where: { id: clientId, ownerUserId },
+        select: { id: true, revision: true },
+      });
+      if (!current)
+        throw new HttpError(
+          404,
+          "SAMURAI_CLIENT_NOT_FOUND",
+          "Клиент не найден.",
+        );
+      if (current.revision !== input.expectedRevision)
+        throw new HttpError(
+          409,
+          "SAMURAI_CLIENT_CHANGED",
+          "Карточка клиента уже изменилась. Обновите страницу и повторите действие.",
+        );
+      try {
+        const updated = await database.samuraiWorkspaceClient.updateMany({
+          where: {
+            id: clientId,
+            ownerUserId,
+            revision: input.expectedRevision,
+          },
+          data: {
+            name: input.name,
+            phone: input.phone,
+            phoneKey,
+            website: input.website,
+            address: input.address,
+            revision: { increment: 1 },
+          },
+        });
+        if (updated.count !== 1)
+          throw new HttpError(
+            409,
+            "SAMURAI_CLIENT_CHANGED",
+            "Карточка клиента уже изменилась. Обновите страницу и повторите действие.",
+          );
+      } catch (error) {
+        if (
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === "P2002"
+        )
+          throw throwPhoneConflict();
+        throw error;
+      }
+      const client = await database.samuraiWorkspaceClient.findFirst({
+        where: { id: clientId, ownerUserId },
+      });
+      if (!client)
+        throw new HttpError(
+          404,
+          "SAMURAI_CLIENT_NOT_FOUND",
+          "Клиент не найден.",
+        );
+      response.json({ client: mapAdminClient(client) });
+    },
+  );
+
+  router.patch(
+    "/admin/samurai-workspace/clients/:clientId/details",
+    ...requireFullAdmin,
+    async (request, response) => {
+      const { clientId } = parseBody(clientParamsSchema, request.params);
+      const input = parseBody(updateClientDetailsSchema, request.body);
+      const ownerUserId = getAuthenticatedUser(response).id;
+      const updated = await database.samuraiWorkspaceClient.updateMany({
+        where: {
+          id: clientId,
+          ownerUserId,
+          webDetailsRevision: input.expectedDetailsRevision,
+        },
+        data: {
+          webDetails: input.details as Prisma.InputJsonValue,
+          webDetailsRevision: { increment: 1 },
+        },
+      });
+      if (updated.count !== 1)
+        throw new HttpError(
+          409,
+          "SAMURAI_CLIENT_DETAILS_CHANGED",
+          "Дополнительные данные клиента уже изменились. Обновите страницу и повторите действие.",
+        );
+      const client = await database.samuraiWorkspaceClient.findFirst({
+        where: { id: clientId, ownerUserId },
+      });
+      if (!client)
+        throw new HttpError(
+          404,
+          "SAMURAI_CLIENT_NOT_FOUND",
+          "Клиент не найден.",
+        );
+      response.json({ client: mapAdminClient(client) });
+    },
+  );
+
+  router.patch(
+    "/admin/samurai-workspace/projects/:projectId",
+    ...requireFullAdmin,
+    async (request, response) => {
+      const { projectId } = parseBody(projectParamsSchema, request.params);
+      const input = parseBody(updateProjectSchema, request.body);
+      const ownerUserId = getAuthenticatedUser(response).id;
+      const updated = await database.samuraiWorkspaceProject.updateMany({
+        where: { id: projectId, ownerUserId, revision: input.expectedRevision },
+        data: {
+          title: input.title,
+          totalKopecks: BigInt(input.totalKopecks),
+          status: input.status,
+          deadlineAt: toDate(input.deadlineAt),
+          nextAction: input.nextAction,
+          nextActionAt: toDate(input.nextActionAt),
+          notes: input.notes,
+          plannedMinutes: input.plannedMinutes,
+          estimateStage: input.estimateStage,
+          revision: { increment: 1 },
+        },
+      });
+      if (updated.count !== 1) {
+        const exists = await database.samuraiWorkspaceProject.findFirst({
+          where: { id: projectId, ownerUserId },
+          select: { id: true },
+        });
+        if (!exists)
+          throw new HttpError(
+            404,
+            "SAMURAI_PROJECT_NOT_FOUND",
+            "Проект не найден.",
+          );
+        throw new HttpError(
+          409,
+          "SAMURAI_PROJECT_CHANGED",
+          "Проект уже изменился. Обновите страницу и повторите действие.",
+        );
+      }
+      const project = await database.samuraiWorkspaceProject.findFirst({
+        where: { id: projectId, ownerUserId },
+        include: { client: { select: { name: true } } },
+      });
+      if (!project)
+        throw new HttpError(
+          404,
+          "SAMURAI_PROJECT_NOT_FOUND",
+          "Проект не найден.",
+        );
+      response.json({ project: mapAdminProject(project) });
+    },
+  );
+
+  router.patch(
+    "/admin/samurai-workspace/projects/:projectId/details",
+    ...requireFullAdmin,
+    async (request, response) => {
+      const { projectId } = parseBody(projectParamsSchema, request.params);
+      const input = parseBody(updateProjectDetailsSchema, request.body);
+      const ownerUserId = getAuthenticatedUser(response).id;
+      const updated = await database.samuraiWorkspaceProject.updateMany({
+        where: {
+          id: projectId,
+          ownerUserId,
+          webDetailsRevision: input.expectedDetailsRevision,
+        },
+        data: {
+          webDetails: input.details as Prisma.InputJsonValue,
+          webDetailsRevision: { increment: 1 },
+        },
+      });
+      if (updated.count !== 1)
+        throw new HttpError(
+          409,
+          "SAMURAI_PROJECT_DETAILS_CHANGED",
+          "Дополнительные данные проекта уже изменились. Обновите страницу и повторите действие.",
+        );
+      const project = await database.samuraiWorkspaceProject.findFirst({
+        where: { id: projectId, ownerUserId },
+        include: { client: { select: { name: true } } },
+      });
+      if (!project)
+        throw new HttpError(
+          404,
+          "SAMURAI_PROJECT_NOT_FOUND",
+          "Проект не найден.",
+        );
+      response.json({ project: mapAdminProject(project) });
     },
   );
 
@@ -602,6 +1169,22 @@ export const createSamuraiWorkspaceRouter = (
     response.setHeader("Cache-Control", "no-store");
     response.status(201).json({ token, deviceId });
   });
+
+  router.post(
+    "/samurai-sync/website-check",
+    requireSyncDevice,
+    async (request, response) => {
+      const device = getSyncDevice(response);
+      const input = parseBody(regionalWebsiteCheckRequestSchema, request.body);
+      const regions = await checkWebsiteByRegion(
+        device.id,
+        new URL(input.origin).origin,
+        input.regions,
+      );
+      response.setHeader("Cache-Control", "no-store");
+      response.json({ regions });
+    },
+  );
 
   router.get(
     "/samurai-sync/snapshot",

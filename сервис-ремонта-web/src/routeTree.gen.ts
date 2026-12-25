@@ -67,7 +67,12 @@ import { Route as UslugiRemontTelefonovRouteImport } from './routes/uslugi.remon
 import { Route as UslugiVosstanovlenieDannyhRouteImport } from './routes/uslugi.vosstanovlenie-dannyh'
 import { Route as UslugiZamenaEkranaRouteImport } from './routes/uslugi.zamena-ekrana'
 import { Route as AdminOrdersOrderIdRouteImport } from './routes/admin.orders.$orderId'
+import { Route as AdminWebUchetClientsRouteImport } from './routes/admin.web-uchet.clients'
+import { Route as AdminWebUchetMoneyRouteImport } from './routes/admin.web-uchet.money'
+import { Route as AdminWebUchetProjectsRouteImport } from './routes/admin.web-uchet.projects'
 import { Route as ProductKindItemIdRouteImport } from './routes/product.$kind.$itemId'
+import { Route as AdminWebUchetClientsClientIdRouteImport } from './routes/admin.web-uchet.clients.$clientId'
+import { Route as AdminWebUchetProjectsProjectIdRouteImport } from './routes/admin.web-uchet.projects.$projectId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -361,11 +366,38 @@ const AdminOrdersOrderIdRoute = AdminOrdersOrderIdRouteImport.update({
   path: '/$orderId',
   getParentRoute: () => AdminOrdersRoute,
 } as any)
+const AdminWebUchetClientsRoute = AdminWebUchetClientsRouteImport.update({
+  id: '/clients',
+  path: '/clients',
+  getParentRoute: () => AdminWebUchetRoute,
+} as any)
+const AdminWebUchetMoneyRoute = AdminWebUchetMoneyRouteImport.update({
+  id: '/money',
+  path: '/money',
+  getParentRoute: () => AdminWebUchetRoute,
+} as any)
+const AdminWebUchetProjectsRoute = AdminWebUchetProjectsRouteImport.update({
+  id: '/projects',
+  path: '/projects',
+  getParentRoute: () => AdminWebUchetRoute,
+} as any)
 const ProductKindItemIdRoute = ProductKindItemIdRouteImport.update({
   id: '/product/$kind/$itemId',
   path: '/product/$kind/$itemId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminWebUchetClientsClientIdRoute =
+  AdminWebUchetClientsClientIdRouteImport.update({
+    id: '/$clientId',
+    path: '/$clientId',
+    getParentRoute: () => AdminWebUchetClientsRoute,
+  } as any)
+const AdminWebUchetProjectsProjectIdRoute =
+  AdminWebUchetProjectsProjectIdRouteImport.update({
+    id: '/$projectId',
+    path: '/$projectId',
+    getParentRoute: () => AdminWebUchetProjectsRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -411,7 +443,7 @@ export interface FileRoutesByFullPath {
   '/admin/seasonal': typeof AdminSeasonalRoute
   '/admin/shop-orders': typeof AdminShopOrdersRoute
   '/admin/staff': typeof AdminStaffRoute
-  '/admin/web-uchet': typeof AdminWebUchetRoute
+  '/admin/web-uchet': typeof AdminWebUchetRouteWithChildren
   '/admin/web-uchet-files': typeof AdminWebUchetFilesRoute
   '/guides/prepare-laptop': typeof GuidesPrepareLaptopRoute
   '/guides/thermal-paste': typeof GuidesThermalPasteRoute
@@ -426,7 +458,12 @@ export interface FileRoutesByFullPath {
   '/guides/': typeof GuidesIndexRoute
   '/uslugi/': typeof UslugiIndexRoute
   '/admin/orders/$orderId': typeof AdminOrdersOrderIdRoute
+  '/admin/web-uchet/clients': typeof AdminWebUchetClientsRouteWithChildren
+  '/admin/web-uchet/money': typeof AdminWebUchetMoneyRoute
+  '/admin/web-uchet/projects': typeof AdminWebUchetProjectsRouteWithChildren
   '/product/$kind/$itemId': typeof ProductKindItemIdRoute
+  '/admin/web-uchet/clients/$clientId': typeof AdminWebUchetClientsClientIdRoute
+  '/admin/web-uchet/projects/$projectId': typeof AdminWebUchetProjectsProjectIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -470,7 +507,7 @@ export interface FileRoutesByTo {
   '/admin/seasonal': typeof AdminSeasonalRoute
   '/admin/shop-orders': typeof AdminShopOrdersRoute
   '/admin/staff': typeof AdminStaffRoute
-  '/admin/web-uchet': typeof AdminWebUchetRoute
+  '/admin/web-uchet': typeof AdminWebUchetRouteWithChildren
   '/admin/web-uchet-files': typeof AdminWebUchetFilesRoute
   '/guides/prepare-laptop': typeof GuidesPrepareLaptopRoute
   '/guides/thermal-paste': typeof GuidesThermalPasteRoute
@@ -485,7 +522,12 @@ export interface FileRoutesByTo {
   '/guides': typeof GuidesIndexRoute
   '/uslugi': typeof UslugiIndexRoute
   '/admin/orders/$orderId': typeof AdminOrdersOrderIdRoute
+  '/admin/web-uchet/clients': typeof AdminWebUchetClientsRouteWithChildren
+  '/admin/web-uchet/money': typeof AdminWebUchetMoneyRoute
+  '/admin/web-uchet/projects': typeof AdminWebUchetProjectsRouteWithChildren
   '/product/$kind/$itemId': typeof ProductKindItemIdRoute
+  '/admin/web-uchet/clients/$clientId': typeof AdminWebUchetClientsClientIdRoute
+  '/admin/web-uchet/projects/$projectId': typeof AdminWebUchetProjectsProjectIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -532,7 +574,7 @@ export interface FileRoutesById {
   '/admin/seasonal': typeof AdminSeasonalRoute
   '/admin/shop-orders': typeof AdminShopOrdersRoute
   '/admin/staff': typeof AdminStaffRoute
-  '/admin/web-uchet': typeof AdminWebUchetRoute
+  '/admin/web-uchet': typeof AdminWebUchetRouteWithChildren
   '/admin/web-uchet-files': typeof AdminWebUchetFilesRoute
   '/guides/prepare-laptop': typeof GuidesPrepareLaptopRoute
   '/guides/thermal-paste': typeof GuidesThermalPasteRoute
@@ -547,7 +589,12 @@ export interface FileRoutesById {
   '/guides/': typeof GuidesIndexRoute
   '/uslugi/': typeof UslugiIndexRoute
   '/admin/orders/$orderId': typeof AdminOrdersOrderIdRoute
+  '/admin/web-uchet/clients': typeof AdminWebUchetClientsRouteWithChildren
+  '/admin/web-uchet/money': typeof AdminWebUchetMoneyRoute
+  '/admin/web-uchet/projects': typeof AdminWebUchetProjectsRouteWithChildren
   '/product/$kind/$itemId': typeof ProductKindItemIdRoute
+  '/admin/web-uchet/clients/$clientId': typeof AdminWebUchetClientsClientIdRoute
+  '/admin/web-uchet/projects/$projectId': typeof AdminWebUchetProjectsProjectIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -610,7 +657,12 @@ export interface FileRouteTypes {
     | '/guides/'
     | '/uslugi/'
     | '/admin/orders/$orderId'
+    | '/admin/web-uchet/clients'
+    | '/admin/web-uchet/money'
+    | '/admin/web-uchet/projects'
     | '/product/$kind/$itemId'
+    | '/admin/web-uchet/clients/$clientId'
+    | '/admin/web-uchet/projects/$projectId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -669,7 +721,12 @@ export interface FileRouteTypes {
     | '/guides'
     | '/uslugi'
     | '/admin/orders/$orderId'
+    | '/admin/web-uchet/clients'
+    | '/admin/web-uchet/money'
+    | '/admin/web-uchet/projects'
     | '/product/$kind/$itemId'
+    | '/admin/web-uchet/clients/$clientId'
+    | '/admin/web-uchet/projects/$projectId'
   id:
     | '__root__'
     | '/'
@@ -730,7 +787,12 @@ export interface FileRouteTypes {
     | '/guides/'
     | '/uslugi/'
     | '/admin/orders/$orderId'
+    | '/admin/web-uchet/clients'
+    | '/admin/web-uchet/money'
+    | '/admin/web-uchet/projects'
     | '/product/$kind/$itemId'
+    | '/admin/web-uchet/clients/$clientId'
+    | '/admin/web-uchet/projects/$projectId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1173,12 +1235,47 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminOrdersOrderIdRouteImport
       parentRoute: typeof AdminOrdersRoute
     }
+    '/admin/web-uchet/clients': {
+      id: '/admin/web-uchet/clients'
+      path: '/clients'
+      fullPath: '/admin/web-uchet/clients'
+      preLoaderRoute: typeof AdminWebUchetClientsRouteImport
+      parentRoute: typeof AdminWebUchetRoute
+    }
+    '/admin/web-uchet/money': {
+      id: '/admin/web-uchet/money'
+      path: '/money'
+      fullPath: '/admin/web-uchet/money'
+      preLoaderRoute: typeof AdminWebUchetMoneyRouteImport
+      parentRoute: typeof AdminWebUchetRoute
+    }
+    '/admin/web-uchet/projects': {
+      id: '/admin/web-uchet/projects'
+      path: '/projects'
+      fullPath: '/admin/web-uchet/projects'
+      preLoaderRoute: typeof AdminWebUchetProjectsRouteImport
+      parentRoute: typeof AdminWebUchetRoute
+    }
     '/product/$kind/$itemId': {
       id: '/product/$kind/$itemId'
       path: '/product/$kind/$itemId'
       fullPath: '/product/$kind/$itemId'
       preLoaderRoute: typeof ProductKindItemIdRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/admin/web-uchet/clients/$clientId': {
+      id: '/admin/web-uchet/clients/$clientId'
+      path: '/$clientId'
+      fullPath: '/admin/web-uchet/clients/$clientId'
+      preLoaderRoute: typeof AdminWebUchetClientsClientIdRouteImport
+      parentRoute: typeof AdminWebUchetClientsRoute
+    }
+    '/admin/web-uchet/projects/$projectId': {
+      id: '/admin/web-uchet/projects/$projectId'
+      path: '/$projectId'
+      fullPath: '/admin/web-uchet/projects/$projectId'
+      preLoaderRoute: typeof AdminWebUchetProjectsProjectIdRouteImport
+      parentRoute: typeof AdminWebUchetProjectsRoute
     }
   }
 }
@@ -1193,6 +1290,46 @@ const AdminOrdersRouteChildren: AdminOrdersRouteChildren = {
 
 const AdminOrdersRouteWithChildren = AdminOrdersRoute._addFileChildren(
   AdminOrdersRouteChildren,
+)
+
+interface AdminWebUchetClientsRouteChildren {
+  AdminWebUchetClientsClientIdRoute: typeof AdminWebUchetClientsClientIdRoute
+}
+
+const AdminWebUchetClientsRouteChildren: AdminWebUchetClientsRouteChildren = {
+  AdminWebUchetClientsClientIdRoute: AdminWebUchetClientsClientIdRoute,
+}
+
+const AdminWebUchetClientsRouteWithChildren =
+  AdminWebUchetClientsRoute._addFileChildren(AdminWebUchetClientsRouteChildren)
+
+interface AdminWebUchetProjectsRouteChildren {
+  AdminWebUchetProjectsProjectIdRoute: typeof AdminWebUchetProjectsProjectIdRoute
+}
+
+const AdminWebUchetProjectsRouteChildren: AdminWebUchetProjectsRouteChildren = {
+  AdminWebUchetProjectsProjectIdRoute: AdminWebUchetProjectsProjectIdRoute,
+}
+
+const AdminWebUchetProjectsRouteWithChildren =
+  AdminWebUchetProjectsRoute._addFileChildren(
+    AdminWebUchetProjectsRouteChildren,
+  )
+
+interface AdminWebUchetRouteChildren {
+  AdminWebUchetClientsRoute: typeof AdminWebUchetClientsRouteWithChildren
+  AdminWebUchetMoneyRoute: typeof AdminWebUchetMoneyRoute
+  AdminWebUchetProjectsRoute: typeof AdminWebUchetProjectsRouteWithChildren
+}
+
+const AdminWebUchetRouteChildren: AdminWebUchetRouteChildren = {
+  AdminWebUchetClientsRoute: AdminWebUchetClientsRouteWithChildren,
+  AdminWebUchetMoneyRoute: AdminWebUchetMoneyRoute,
+  AdminWebUchetProjectsRoute: AdminWebUchetProjectsRouteWithChildren,
+}
+
+const AdminWebUchetRouteWithChildren = AdminWebUchetRoute._addFileChildren(
+  AdminWebUchetRouteChildren,
 )
 
 interface AdminRouteChildren {
@@ -1212,7 +1349,7 @@ interface AdminRouteChildren {
   AdminSeasonalRoute: typeof AdminSeasonalRoute
   AdminShopOrdersRoute: typeof AdminShopOrdersRoute
   AdminStaffRoute: typeof AdminStaffRoute
-  AdminWebUchetRoute: typeof AdminWebUchetRoute
+  AdminWebUchetRoute: typeof AdminWebUchetRouteWithChildren
   AdminWebUchetFilesRoute: typeof AdminWebUchetFilesRoute
 }
 
@@ -1233,7 +1370,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminSeasonalRoute: AdminSeasonalRoute,
   AdminShopOrdersRoute: AdminShopOrdersRoute,
   AdminStaffRoute: AdminStaffRoute,
-  AdminWebUchetRoute: AdminWebUchetRoute,
+  AdminWebUchetRoute: AdminWebUchetRouteWithChildren,
   AdminWebUchetFilesRoute: AdminWebUchetFilesRoute,
 }
 

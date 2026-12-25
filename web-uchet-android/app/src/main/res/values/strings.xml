@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Жизнь самурая</string>
+    <string name="samurai_quick_widget_description">Быстро добавить клиента или напоминание</string>
 </resources>
