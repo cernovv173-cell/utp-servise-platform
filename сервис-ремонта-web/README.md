@@ -15,20 +15,7 @@
 
 ## Личный инструмент «Жизнь самурая»
 
-Полный администратор открывает `/admin/web-uchet` как веб-рабочее место личного Android-инструмента: обзор
-срочных дел, карточки клиентов и воронку, проекты и следующий шаг, чек-листы, ручной учёт времени, рабочие
-ссылки, фактические оплаты и расходы, состав сметы с печатью, историю общения и напоминания о продлениях,
-а также денежный календарь. В карточке клиента доступны звонок, сообщение, копирование номера и переход к
-адресу на карте. Рабочие данные сайта хранятся отдельно в добавочных JSONB-полях с проверкой версии, чтобы
-устаревшая вкладка не перезаписывала более свежее изменение.
-
-В веб-карточке можно отдельно добавить дополнительные ФИО и телефоны; каждый номер открывается через ссылку `tel:`. Эти контакты вводятся на сайте и не переносятся из Android или обратно: дополнительные контакты Android остаются только в локальной базе телефона. На панели есть отдельные личные напоминания с повторами, отсрочкой, отметкой выполнения и настройками приятного сигнала/тихих часов; браузер проверяет сроки, пока страница открыта. Системные уведомления появляются только после разрешения браузера и зависят от его возможностей; закрытая страница не доставляет напоминания. В проекте можно открыть предпросмотр оплаты по ссылке, но это только макет — платёжная ссылка, запрос оплаты, подключение провайдера и чек НПД не создаются и не отправляются.
-
-Веб-рабочее место намеренно не содержит экранов и полей REG.RU, автоматической проверки доступности сайта,
-загрузки файлов, вложений и чеков: эти функции остаются в Android-приложении. История, оплаты, расходы,
-чек-листы, таймер, позиции сметы и продления не входят в прежнюю ограниченную синхронизацию телефона.
-Подключение телефона по-прежнему требует отдельного одноразового кода и согласия на первую отправку; набор
-синхронизируемых полей не расширен веб-версией. Код сайта/вход администратора не используется как ключ приложения.
+Веб-интерфейс личного инструмента удалён с сайта «Енот сервис»: страницы `/admin/web-uchet` и `/admin/web-uchet-files`, включая разделы клиентов, проектов и денег, больше не доступны и убраны из административного меню. Это изменение касается только сайта. API для установленного Android-приложения и связанные записи базы данных оставлены на месте; перенос в отдельный проект ещё не выполнен. Данные клиентов, проектов, оплат, APK и резервных копий не удалялись.
 
 Видео-заставка с приветствием отключена: при открытии сайта сразу показывается выбранная страница, без промежуточного экрана.
 
@@ -482,6 +469,6 @@ second). Photos are optional. The public offer card shows only configured places
 requires at least one participant: with fewer participants than places, the top places are drawn
 among them and the rest stay unawarded. Promotions do not have prize places.
 
-## Жизнь самурая — private Android app and backups
+## Жизнь самурая — Android-приложение и API
 
-Full administrators can open `/admin/web-uchet` to upload, download, replace, or remove the separate `Жизнь самурая` APK. `/admin/apk` also has a separate download row for this personal app. The same management page can hold manually uploaded encrypted `.wubak` backups, retaining the latest five. The route and internal package identifiers remain `web-uchet` / `ru.utp.webuchet` for update compatibility. Business records stay on the phone and are never synchronized. After a full administrator signs in once inside the Android app, it checks the private APK metadata at launch and downloads an update only after confirmation; Android then requires the user to approve installation. The website receives only login/session requests and APK update requests—the passphrase and decrypted client, project, payment, and receipt data never reach the web/API. Backups remain manual: the user creates a password-protected file on the phone, then uploads or downloads it through the admin page. The website stores only ciphertext and limited metadata (size, date, SHA-256). Build instructions and the exact backup format are documented in [`../web-uchet-android/README.md`](../web-uchet-android/README.md).
+Сайт больше не предоставляет веб-страниц для управления отдельным APK «Жизнь самурая» и файлами ручных резервных копий; `/admin/apk` оставлен только для APK приложения сервиса ремонта. API-маршруты, которые использует установленное Android-приложение для проверки обновлений и онлайн-функций, сохранены для совместимости до переноса в отдельный проект. Данные, APK и резервные копии этой очисткой сайта не удалялись. Инструкция по сборке Android-приложения и формат резервной копии остаются в [`../web-uchet-android/README.md`](../web-uchet-android/README.md).

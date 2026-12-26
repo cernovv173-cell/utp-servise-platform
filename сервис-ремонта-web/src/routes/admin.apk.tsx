@@ -4,7 +4,6 @@ import { AppShell, PageTitle, SectionCard } from "@/components/app-shell";
 
 import { AdminBackLink } from "@/features/admin/admin-back-link";
 import { AndroidApkManagement } from "@/features/admin/android-apk-management";
-import { WebUchetApkDownloadRow } from "@/features/admin/web-uchet-apk-download-row";
 import { useAuth } from "@/features/auth/auth-context";
 
 const AdminApkPage = () => {
@@ -14,7 +13,7 @@ const AdminApkPage = () => {
       <PageTitle
         eyebrow="УПРАВЛЕНИЕ"
         title="Приложение (APK)"
-        description="Управление APK Android-приложения сервиса и скачивание личного приложения «Жизнь самурая»."
+        description="Управление Android-приложением сервиса."
         action={<AdminBackLink />}
       />
       {user?.role !== "ADMIN" ? (
@@ -24,7 +23,6 @@ const AdminApkPage = () => {
       ) : (
         <div className="space-y-4">
           <AndroidApkManagement />
-          <WebUchetApkDownloadRow />
         </div>
       )}
     </AppShell>

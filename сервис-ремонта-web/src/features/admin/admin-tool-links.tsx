@@ -1,6 +1,5 @@
 import {
   Building2,
-  Calculator,
   FileSpreadsheet,
   FileText,
   Gift,
@@ -31,20 +30,6 @@ const adminTools: Array<{
     to: "/admin/apk",
     title: "Приложение (APK)",
     description: "Android-версия и уведомления клиентов",
-    icon: Smartphone,
-    fullAdminOnly: true,
-  },
-  {
-    to: "/admin/web-uchet",
-    title: "Жизнь самурая",
-    description: "Клиенты, проекты, работа, оплаты и денежный календарь",
-    icon: Calculator,
-    fullAdminOnly: true,
-  },
-  {
-    to: "/admin/web-uchet-files",
-    title: "APK и копии «Жизнь самурая»",
-    description: "Установка приложения и резервные копии",
     icon: Smartphone,
     fullAdminOnly: true,
   },
