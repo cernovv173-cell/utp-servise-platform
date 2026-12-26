@@ -43,12 +43,32 @@ internal class SamuraiSyncTokenStore(context: Context) {
             putString(IV_KEY, Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
             putString(TOKEN_KEY, Base64.encodeToString(encrypted, Base64.NO_WRAP))
             putBoolean(UPLOAD_CONSENT_KEY, false)
+            putBoolean(AUTO_SYNC_ENABLED_KEY, true)
+            putString(AUTO_SYNC_STATUS_KEY, SamuraiAutoSyncStatus.QUEUED.storedValue)
             putBoolean(REGIONAL_WEBSITE_CHECK_CONSENT_KEY, false)
             remove(LAST_SUCCESSFUL_SYNC_KEY)
         }
     }
 
     fun hasUploadConsent(): Boolean = preferences.getBoolean(UPLOAD_CONSENT_KEY, false)
+
+    fun isAutoSyncEnabled(): Boolean = if (preferences.contains(AUTO_SYNC_ENABLED_KEY)) {
+        preferences.getBoolean(AUTO_SYNC_ENABLED_KEY, false)
+    } else {
+        // Existing paired phones opt into automatic sync by default after this upgrade.
+        readToken() != null
+    }
+
+    fun setAutoSyncEnabled(enabled: Boolean) {
+        preferences.edit { putBoolean(AUTO_SYNC_ENABLED_KEY, enabled) }
+    }
+
+    fun autoSyncStatus(): SamuraiAutoSyncStatus =
+        SamuraiAutoSyncStatus.fromStoredValue(preferences.getString(AUTO_SYNC_STATUS_KEY, null))
+
+    fun setAutoSyncStatus(status: SamuraiAutoSyncStatus) {
+        preferences.edit { putString(AUTO_SYNC_STATUS_KEY, status.storedValue) }
+    }
 
     fun hasRegionalWebsiteCheckConsent(): Boolean =
         preferences.getBoolean(REGIONAL_WEBSITE_CHECK_CONSENT_KEY, false)
@@ -73,6 +93,8 @@ internal class SamuraiSyncTokenStore(context: Context) {
             remove(IV_KEY)
             remove(TOKEN_KEY)
             remove(UPLOAD_CONSENT_KEY)
+            remove(AUTO_SYNC_ENABLED_KEY)
+            remove(AUTO_SYNC_STATUS_KEY)
             remove(REGIONAL_WEBSITE_CHECK_CONSENT_KEY)
             remove(LAST_SUCCESSFUL_SYNC_KEY)
         }
@@ -107,6 +129,8 @@ internal class SamuraiSyncTokenStore(context: Context) {
         const val IV_KEY = "iv"
         const val TOKEN_KEY = "encrypted_token"
         const val UPLOAD_CONSENT_KEY = "upload_consent"
+        const val AUTO_SYNC_ENABLED_KEY = "auto_sync_enabled"
+        const val AUTO_SYNC_STATUS_KEY = "auto_sync_status"
         const val REGIONAL_WEBSITE_CHECK_CONSENT_KEY = "regional_website_check_consent"
         const val LAST_SUCCESSFUL_SYNC_KEY = "last_successful_sync_at"
         const val TRANSFORMATION = "AES/GCM/NoPadding"

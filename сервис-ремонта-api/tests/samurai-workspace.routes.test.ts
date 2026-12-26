@@ -633,6 +633,130 @@ test("Samurai sync uploads only the allowed client and project snapshot", async 
   assert.ok(harness.devices[0]?.lastSyncAt instanceof Date);
 });
 
+test("Samurai sync updates one project without changing its sibling projects", async (t) => {
+  const harness = await createHarness(t);
+  const clientId = "33333333-3333-4333-8333-333333333333";
+  const firstProjectId = "44444444-4444-4444-8444-444444444444";
+  const secondProjectId = "55555555-5555-4555-8555-555555555555";
+  const createdAt = new Date("2026-12-24T12:00:00.000Z");
+  harness.workspaceClients.push({
+    id: clientId,
+    ownerUserId: harness.ownerId,
+    name: "Общий клиент",
+    phone: "+7 999 123 45 67",
+    phoneKey: "79991234567",
+    website: "https://example.test",
+    address: "",
+    createdAt,
+    updatedAt: createdAt,
+    revision: 1,
+  });
+  const makeProject = (id: string, title: string, totalKopecks: bigint) => ({
+    id,
+    ownerUserId: harness.ownerId,
+    clientId,
+    title,
+    totalKopecks,
+    status: "ACCEPTED",
+    createdAt,
+    deadlineAt: null,
+    nextAction: "",
+    nextActionAt: null,
+    notes: "",
+    plannedMinutes: 0,
+    estimateStage: "DRAFT",
+    websiteMonitoringEnabled: false,
+    updatedAt: createdAt,
+    revision: 1,
+    webDetails: {},
+    webDetailsRevision: 1,
+  });
+  harness.workspaceProjects.push(
+    makeProject(firstProjectId, "Первый проект", 100_000n),
+    makeProject(secondProjectId, "Второй проект", 200_000n),
+  );
+
+  const generated = await fetch(
+    `${harness.baseUrl}/admin/samurai-sync/pairing-code`,
+    {
+      method: "POST",
+      headers: { authorization: `Bearer ${harness.tokens.admin}` },
+    },
+  );
+  const { code } = (await generated.json()) as { code: string };
+  const pair = await fetch(`${harness.baseUrl}/samurai-sync/pair`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ code, deviceName: "Test phone" }),
+  });
+  const { token } = (await pair.json()) as { token: string };
+  const uploaded = await fetch(`${harness.baseUrl}/samurai-sync/snapshot`, {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${token}`,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({
+      clients: [
+        {
+          id: clientId,
+          name: "Общий клиент",
+          phone: "+7 999 123 45 67",
+          website: "https://example.test",
+          address: "",
+          createdAt: createdAt.toISOString(),
+          revision: 1,
+        },
+      ],
+      projects: [
+        {
+          id: firstProjectId,
+          clientId,
+          title: "Исправлен только первый проект",
+          totalKopecks: "125000",
+          status: "ACCEPTED",
+          createdAt: createdAt.toISOString(),
+          deadlineAt: null,
+          nextAction: "",
+          nextActionAt: null,
+          notes: "",
+          plannedMinutes: 0,
+          estimateStage: "DRAFT",
+          websiteMonitoringEnabled: false,
+          revision: 1,
+        },
+        {
+          id: secondProjectId,
+          clientId,
+          title: "Второй проект",
+          totalKopecks: "200000",
+          status: "ACCEPTED",
+          createdAt: createdAt.toISOString(),
+          deadlineAt: null,
+          nextAction: "",
+          nextActionAt: null,
+          notes: "",
+          plannedMinutes: 0,
+          estimateStage: "DRAFT",
+          websiteMonitoringEnabled: false,
+          revision: 1,
+        },
+      ],
+    }),
+  });
+
+  assert.equal(uploaded.status, 200);
+  assert.equal(
+    harness.workspaceProjects[0]?.title,
+    "Исправлен только первый проект",
+  );
+  assert.equal(harness.workspaceProjects[0]?.totalKopecks, 125_000n);
+  assert.equal(harness.workspaceProjects[0]?.revision, 2);
+  assert.equal(harness.workspaceProjects[1]?.title, "Второй проект");
+  assert.equal(harness.workspaceProjects[1]?.totalKopecks, 200_000n);
+  assert.equal(harness.workspaceProjects[1]?.revision, 1);
+});
+
 test("Samurai sync refuses a stale phone revision without overwriting the site record", async (t) => {
   const harness = await createHarness(t);
   const clientId = "33333333-3333-4333-8333-333333333333";

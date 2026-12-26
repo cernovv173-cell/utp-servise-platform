@@ -21,6 +21,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,17 +35,24 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.withLock
 import ru.utp.webuchet.data.LocalDatabase
+import ru.utp.webuchet.data.SamuraiAutoSyncScheduler
+import ru.utp.webuchet.data.SamuraiAutoSyncStatus
 import ru.utp.webuchet.data.SamuraiSyncClient
+import ru.utp.webuchet.data.SamuraiSyncCoordinator
 import ru.utp.webuchet.data.SamuraiSyncConflict
 import ru.utp.webuchet.data.SamuraiSyncEntityType
 import ru.utp.webuchet.data.SamuraiSyncException
 import ru.utp.webuchet.data.SamuraiSyncResolution
 import ru.utp.webuchet.data.SamuraiSyncSnapshot
 import ru.utp.webuchet.data.SamuraiSyncTokenStore
+import ru.utp.webuchet.data.SamuraiSyncLocalChangedException
 import ru.utp.webuchet.data.findSamuraiSyncConflicts
+import ru.utp.webuchet.data.hasUnuploadedSamuraiSyncChanges
 import ru.utp.webuchet.data.formatMoney
 import java.text.DateFormat
 import java.util.Date
@@ -67,6 +75,8 @@ internal fun SamuraiSyncFeature(database: LocalDatabase, onWorkspaceChanged: () 
     val tokenStore = remember(context) { SamuraiSyncTokenStore(context) }
     var token by remember { mutableStateOf(tokenStore.readToken()) }
     var hasUploadConsent by remember { mutableStateOf(tokenStore.hasUploadConsent()) }
+    var autoSyncEnabled by remember { mutableStateOf(tokenStore.isAutoSyncEnabled()) }
+    var autoSyncStatus by remember { mutableStateOf(tokenStore.autoSyncStatus()) }
     var pairingCode by remember { mutableStateOf("") }
     var deviceName by remember {
         mutableStateOf(listOf(Build.MANUFACTURER, Build.MODEL).filter(String::isNotBlank).distinct().joinToString(" ").take(80))
@@ -80,12 +90,16 @@ internal fun SamuraiSyncFeature(database: LocalDatabase, onWorkspaceChanged: () 
     var message by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var lastSuccessfulSyncAt by remember { mutableStateOf(tokenStore.lastSuccessfulSyncAt()) }
+    var lastObservedSyncAt by remember { mutableStateOf(tokenStore.lastSuccessfulSyncAt()) }
     var pendingConflicts by remember { mutableStateOf<PendingSyncConflicts?>(null) }
     var conflictResolutions by remember { mutableStateOf<Map<String, SamuraiSyncResolution>>(emptyMap()) }
 
     LaunchedEffect(database, token) {
         isLoadingLocalCounts = true
         lastSuccessfulSyncAt = tokenStore.lastSuccessfulSyncAt()
+        lastObservedSyncAt = lastSuccessfulSyncAt
+        autoSyncEnabled = tokenStore.isAutoSyncEnabled()
+        autoSyncStatus = tokenStore.autoSyncStatus()
         try {
             val snapshot = withContext(Dispatchers.IO) { database.samuraiSyncSnapshot() }
             clientCount = snapshot.clients.size
@@ -95,6 +109,20 @@ internal fun SamuraiSyncFeature(database: LocalDatabase, onWorkspaceChanged: () 
             if (failure is kotlinx.coroutines.CancellationException) throw failure
             error = failure.message ?: "Не удалось прочитать локальные карточки."
             isLoadingLocalCounts = false
+        }
+    }
+
+    LaunchedEffect(token) {
+        while (token != null) {
+            autoSyncEnabled = tokenStore.isAutoSyncEnabled()
+            autoSyncStatus = tokenStore.autoSyncStatus()
+            val latestSyncAt = tokenStore.lastSuccessfulSyncAt()
+            if (latestSyncAt != lastObservedSyncAt) {
+                lastObservedSyncAt = latestSyncAt
+                lastSuccessfulSyncAt = latestSyncAt
+                onWorkspaceChanged()
+            }
+            delay(2_000)
         }
     }
 
@@ -113,6 +141,8 @@ internal fun SamuraiSyncFeature(database: LocalDatabase, onWorkspaceChanged: () 
         if (!uploadLocalData) {
             val conflicts = findSamuraiSyncConflicts(localSnapshot, remoteSnapshot)
             if (conflicts.isNotEmpty()) {
+                tokenStore.setAutoSyncStatus(SamuraiAutoSyncStatus.NEEDS_REVIEW)
+                autoSyncStatus = SamuraiAutoSyncStatus.NEEDS_REVIEW
                 pendingConflicts = PendingSyncConflicts(localSnapshot, remoteSnapshot, conflicts)
                 conflictResolutions = emptyMap()
                 error = null
@@ -120,10 +150,20 @@ internal fun SamuraiSyncFeature(database: LocalDatabase, onWorkspaceChanged: () 
                 return
             }
         }
-        val mergeResult = withContext(Dispatchers.IO) { database.applySamuraiSyncSnapshot(remoteSnapshot) }
+        val mergeResult = withContext(Dispatchers.IO) {
+            database.applySamuraiSyncSnapshotIfUnchanged(localSnapshot, remoteSnapshot)
+        }
         val syncedAt = System.currentTimeMillis()
         tokenStore.recordSuccessfulSync(syncedAt)
         lastSuccessfulSyncAt = syncedAt
+        lastObservedSyncAt = syncedAt
+        autoSyncStatus = when {
+            !tokenStore.isAutoSyncEnabled() -> SamuraiAutoSyncStatus.DISABLED
+            !uploadLocalData && !hasUploadConsent && hasUnuploadedSamuraiSyncChanges(localSnapshot, remoteSnapshot) ->
+                SamuraiAutoSyncStatus.NEEDS_UPLOAD_CONSENT
+            else -> SamuraiAutoSyncStatus.SUCCESS
+        }
+        tokenStore.setAutoSyncStatus(autoSyncStatus)
         pendingConflicts = null
         conflictResolutions = emptyMap()
         refreshCounts()
@@ -140,11 +180,19 @@ internal fun SamuraiSyncFeature(database: LocalDatabase, onWorkspaceChanged: () 
         if (failure is kotlinx.coroutines.CancellationException) throw failure
         if (failure is SamuraiSyncException && failure.isAuthenticationRejected) {
             tokenStore.clearConnection()
+            SamuraiAutoSyncScheduler.cancel(context)
             token = null
             hasUploadConsent = false
+            autoSyncEnabled = false
+            autoSyncStatus = SamuraiAutoSyncStatus.NEEDS_PAIRING
             lastSuccessfulSyncAt = null
+            lastObservedSyncAt = null
+            error = failure.message ?: SamuraiAutoSyncStatus.NEEDS_PAIRING.label
+            return
         }
         if (failure is SamuraiSyncException && failure.isRevisionConflict) {
+            tokenStore.setAutoSyncStatus(SamuraiAutoSyncStatus.NEEDS_REVIEW)
+            autoSyncStatus = SamuraiAutoSyncStatus.NEEDS_REVIEW
             try {
                 val localSnapshot = withContext(Dispatchers.IO) { database.samuraiSyncSnapshot() }
                 val remoteSnapshot = withContext(Dispatchers.IO) { SamuraiSyncClient.fetchSnapshot(activeToken) }
@@ -165,7 +213,15 @@ internal fun SamuraiSyncFeature(database: LocalDatabase, onWorkspaceChanged: () 
                 conflictResolutions = emptyMap()
                 error = fetchFailure.message ?: failure.message ?: "Не удалось получить актуальные данные с сайта."
             }
+        } else if (failure is SamuraiSyncLocalChangedException) {
+            tokenStore.setAutoSyncStatus(SamuraiAutoSyncStatus.NEEDS_REVIEW)
+            autoSyncStatus = SamuraiAutoSyncStatus.NEEDS_REVIEW
+            pendingConflicts = null
+            conflictResolutions = emptyMap()
+            error = failure.message
         } else {
+            tokenStore.setAutoSyncStatus(SamuraiAutoSyncStatus.ERROR)
+            autoSyncStatus = SamuraiAutoSyncStatus.ERROR
             error = failure.message ?: "Синхронизация не выполнена."
         }
     }
@@ -176,9 +232,13 @@ internal fun SamuraiSyncFeature(database: LocalDatabase, onWorkspaceChanged: () 
         isBusy = true
         error = null
         message = null
+        tokenStore.setAutoSyncStatus(SamuraiAutoSyncStatus.RUNNING)
+        autoSyncStatus = SamuraiAutoSyncStatus.RUNNING
         scope.launch {
             try {
-                completeSynchronization(activeToken, uploadLocalData)
+                SamuraiSyncCoordinator.mutex.withLock {
+                    completeSynchronization(activeToken, uploadLocalData)
+                }
             } catch (failure: Exception) {
                 handleSyncFailure(activeToken, failure)
             } finally {
@@ -203,12 +263,21 @@ internal fun SamuraiSyncFeature(database: LocalDatabase, onWorkspaceChanged: () 
         isBusy = true
         error = null
         message = null
+        tokenStore.setAutoSyncStatus(SamuraiAutoSyncStatus.RUNNING)
+        autoSyncStatus = SamuraiAutoSyncStatus.RUNNING
         scope.launch {
             try {
-                withContext(Dispatchers.IO) {
-                    database.resolveSamuraiSyncConflicts(pending.remoteSnapshot, pending.conflicts, selectedResolutions)
+                SamuraiSyncCoordinator.mutex.withLock {
+                    withContext(Dispatchers.IO) {
+                        database.resolveSamuraiSyncConflicts(
+                            expectedLocalSnapshot = pending.localSnapshot,
+                            remoteSnapshot = pending.remoteSnapshot,
+                            conflicts = pending.conflicts,
+                            resolutions = selectedResolutions,
+                        )
+                    }
+                    completeSynchronization(activeToken, uploadLocalData = uploadAllowed)
                 }
-                completeSynchronization(activeToken, uploadLocalData = uploadAllowed)
             } catch (failure: Exception) {
                 handleSyncFailure(activeToken, failure)
             } finally {
@@ -230,9 +299,13 @@ internal fun SamuraiSyncFeature(database: LocalDatabase, onWorkspaceChanged: () 
                 tokenStore.saveToken(pairedToken)
                 token = pairedToken
                 hasUploadConsent = false
+                autoSyncEnabled = true
+                autoSyncStatus = SamuraiAutoSyncStatus.QUEUED
+                SamuraiAutoSyncScheduler.ensureScheduled(context)
                 lastSuccessfulSyncAt = null
+                lastObservedSyncAt = null
                 pairingCode = ""
-                message = "Телефон подключён. Перед первой отправкой приложение покажет перечень данных и запросит разрешение."
+                message = "Телефон подключён. Автосинхронизация включена, но карточки с телефона не отправятся без отдельного подтверждения первой отправки."
             } catch (failure: Exception) {
                 error = failure.message ?: "Не удалось подключить приложение. Проверьте код."
             } finally {
@@ -251,9 +324,12 @@ internal fun SamuraiSyncFeature(database: LocalDatabase, onWorkspaceChanged: () 
             try {
                 withContext(Dispatchers.IO) { SamuraiSyncClient.revoke(activeToken) }
                 tokenStore.clearConnection()
+                SamuraiAutoSyncScheduler.cancel(context)
                 token = null
                 hasUploadConsent = false
+                autoSyncEnabled = false
                 lastSuccessfulSyncAt = null
+                lastObservedSyncAt = null
                 message = "Подключение этого телефона отозвано. Локальные записи не удалены."
             } catch (failure: Exception) {
                 error = "Не удалось отозвать доступ через сеть. Подключение осталось на телефоне; при необходимости отзовите его на сайте."
@@ -307,6 +383,26 @@ internal fun SamuraiSyncFeature(database: LocalDatabase, onWorkspaceChanged: () 
             } else {
                 Text("Телефон подключён", color = SamuraiSyncTeal, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
                 Text("На телефоне: $clientCount клиентов · $projectCount проектов", color = SamuraiSyncMuted, style = MaterialTheme.typography.bodySmall)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text("Автоматическая синхронизация", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                        Text("После изменений и примерно каждые 15 минут при наличии сети. Android может задерживать запуск.", style = MaterialTheme.typography.bodySmall, color = SamuraiSyncMuted)
+                    }
+                    Switch(
+                        checked = autoSyncEnabled,
+                        onCheckedChange = { enabled ->
+                            autoSyncEnabled = enabled
+                            SamuraiAutoSyncScheduler.setEnabled(context, enabled)
+                            autoSyncStatus = tokenStore.autoSyncStatus()
+                        },
+                        enabled = !isBusy,
+                    )
+                }
+                Text(autoSyncStatus.label, color = if (autoSyncStatus == SamuraiAutoSyncStatus.NEEDS_REVIEW) MaterialTheme.colorScheme.error else SamuraiSyncMuted, style = MaterialTheme.typography.bodySmall)
+                Text("Проекты синхронизируются отдельно: исправление одного проекта не меняет другие проекты этого клиента.", color = SamuraiSyncMuted, style = MaterialTheme.typography.bodySmall)
                 if (isLoadingLocalCounts) Text("Читаем список карточек…", color = SamuraiSyncMuted, style = MaterialTheme.typography.bodySmall)
                 val lastSyncLabel = lastSuccessfulSyncAt?.let {
                     DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, Locale.getDefault()).format(Date(it))
@@ -355,7 +451,7 @@ internal fun SamuraiSyncFeature(database: LocalDatabase, onWorkspaceChanged: () 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("При согласии будут отправлены $clientCount карточек клиентов и $projectCount основных карточек проектов.")
                     Text("Клиент: имя, телефон, сайт/домен, адрес и дата создания. Проект: название, сумма проекта (не платежи), статус, дата создания и срок, следующий шаг и его дата, заметки, плановое время, этап сметы и настройка проверки сайта.")
-                    Text("Пароли REG.RU, этап воронки клиента, отдельные оплаты и расходы, чеки, вложения, история общения, продления, таймеры, позиции смет и задачи не отправляются. После разрешения эта ограниченная синхронизация сможет отправлять такие карточки при следующих запусках.")
+                    Text("Пароли REG.RU, этап воронки клиента, отдельные оплаты и расходы, чеки, вложения, история общения, продления, таймеры, позиции смет и задачи не отправляются. После разрешения ограниченные поля карточек смогут автоматически отправляться при включённой автосинхронизации и изменениях на телефоне; автоматическую отправку можно выключить переключателем.")
                     if (pendingConflicts != null) {
                         Text("Чтобы оставить выбранную версию с телефона, требуется разрешить отправку. После согласия синхронизация отправит перечисленные карточки, а не только конфликтующую запись.")
                     }

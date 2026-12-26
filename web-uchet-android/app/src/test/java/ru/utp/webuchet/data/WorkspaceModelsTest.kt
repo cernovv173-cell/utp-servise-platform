@@ -186,6 +186,21 @@ class WorkspaceModelsTest {
     }
 
     @Test
+    fun syncConflictsStayWithinOneProjectWhenClientHasSeveralProjects() {
+        val firstProjectOnPhone = syncProject(id = "project-one", title = "Первый проект", revision = 1)
+        val firstProjectOnSite = firstProjectOnPhone.copy(title = "Исправление первого проекта", revision = 2)
+        val secondProjectOnPhone = syncProject(id = "project-two", title = "Второй проект", revision = 4)
+        val secondProjectOnSite = secondProjectOnPhone.copy(revision = 5)
+
+        val conflicts = findSamuraiSyncConflicts(
+            SamuraiSyncSnapshot(emptyList(), listOf(firstProjectOnPhone, secondProjectOnPhone)),
+            SamuraiSyncSnapshot(emptyList(), listOf(firstProjectOnSite, secondProjectOnSite)),
+        )
+
+        assertEquals(listOf("project:project-one"), conflicts.map { it.key })
+    }
+
+    @Test
     fun syncConflictDetectionIgnoresDifferentIdsAndIdenticalContent() {
         val localOnlyClient = syncClient(id = "phone-only", name = "Телефон", revision = 0)
         val siteOnlyClient = syncClient(id = "site-only", name = "Сайт", revision = 2)
@@ -200,6 +215,39 @@ class WorkspaceModelsTest {
         )
 
         assertTrue(conflicts.isEmpty())
+    }
+
+    @Test
+    fun autoSyncConsentIsNeededOnlyForMissingOrChangedPhoneRecords() {
+        val phoneOnly = syncClient(id = "phone-only", name = "Телефон", revision = 0)
+        val siteOnly = syncClient(id = "site-only", name = "Сайт", revision = 1)
+        val sameOnPhone = syncClient(id = "shared", name = "Одинаково", revision = 0)
+        val sameOnSite = sameOnPhone.copy(revision = 3)
+
+        assertTrue(
+            hasUnuploadedSamuraiSyncChanges(
+                SamuraiSyncSnapshot(listOf(phoneOnly, sameOnPhone), emptyList()),
+                SamuraiSyncSnapshot(listOf(siteOnly, sameOnSite), emptyList()),
+            ),
+        )
+        assertFalse(
+            hasUnuploadedSamuraiSyncChanges(
+                SamuraiSyncSnapshot(listOf(sameOnPhone), emptyList()),
+                SamuraiSyncSnapshot(listOf(sameOnSite), emptyList()),
+            ),
+        )
+        assertFalse(
+            hasUnuploadedSamuraiSyncChanges(
+                SamuraiSyncSnapshot(emptyList(), emptyList()),
+                SamuraiSyncSnapshot(listOf(siteOnly), emptyList()),
+            ),
+        )
+        assertTrue(
+            hasUnuploadedSamuraiSyncChanges(
+                SamuraiSyncSnapshot(listOf(sameOnPhone.copy(name = "Изменено на телефоне")), emptyList()),
+                SamuraiSyncSnapshot(listOf(sameOnSite), emptyList()),
+            ),
+        )
     }
 
     @Test

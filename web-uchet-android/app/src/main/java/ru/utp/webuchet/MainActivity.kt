@@ -93,11 +93,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.collect
 import ru.utp.webuchet.data.AppLockController
 import ru.utp.webuchet.data.BackupEncryption
 import ru.utp.webuchet.data.BackupHealthStore
 import ru.utp.webuchet.data.BackupPassphraseStore
 import ru.utp.webuchet.data.BackupSyncScheduler
+import ru.utp.webuchet.data.SamuraiAutoSyncScheduler
+import ru.utp.webuchet.data.SamuraiSyncCoordinator
 import ru.utp.webuchet.data.ClientContact
 import ru.utp.webuchet.data.ClientCredentials
 import ru.utp.webuchet.data.ClientInteraction
@@ -504,12 +507,17 @@ private fun WebUchetApp(
     suspend fun refreshAfterChange(successMessage: String) {
         reload()
         BackupSyncScheduler.scheduleIfConfigured(context)
+        SamuraiAutoSyncScheduler.scheduleAfterLocalChange(context)
         snackbar.showSnackbar(successMessage)
     }
 
     LaunchedEffect(Unit) {
         reload()
         BackupSyncScheduler.scheduleIfConfigured(context)
+        SamuraiAutoSyncScheduler.ensureScheduled(context)
+        launch {
+            SamuraiSyncCoordinator.workspaceUpdates.collect { reload() }
+        }
         withContext(Dispatchers.IO) {
             ProjectReminders.rescheduleAll(context, database)
             PersonalReminders.rescheduleAll(context, database)
@@ -1312,6 +1320,7 @@ private fun WebUchetApp(
                 if (result.isSuccess) {
                     reload()
                     BackupSyncScheduler.scheduleIfConfigured(context)
+                    SamuraiAutoSyncScheduler.scheduleAfterLocalChange(context)
                     null
                 } else {
                     "Не удалось сохранить клиента. Возможно, номер уже используется — проверьте список клиентов и попробуйте снова."

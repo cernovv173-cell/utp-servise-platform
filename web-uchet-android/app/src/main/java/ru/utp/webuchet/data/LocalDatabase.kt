@@ -1258,8 +1258,9 @@ class LocalDatabase internal constructor(context: Context, config: EncryptedData
         return receiptPath?.takeIf(String::isNotBlank)
     }
 
-    internal fun samuraiSyncSnapshot(): SamuraiSyncSnapshot {
-        val db = readableDatabase
+    internal fun samuraiSyncSnapshot(): SamuraiSyncSnapshot = samuraiSyncSnapshot(readableDatabase)
+
+    private fun samuraiSyncSnapshot(db: SQLiteDatabase): SamuraiSyncSnapshot {
         val clients = mutableListOf<SamuraiSyncClientRecord>()
         db.rawQuery(
             """SELECT c.id, c.name, c.phone, c.website, c.address, c.created_at,
@@ -1306,7 +1307,18 @@ class LocalDatabase internal constructor(context: Context, config: EncryptedData
         return SamuraiSyncSnapshot(clients, projects)
     }
 
-    internal fun applySamuraiSyncSnapshot(snapshot: SamuraiSyncSnapshot): SamuraiSyncMergeResult {
+    internal fun applySamuraiSyncSnapshot(snapshot: SamuraiSyncSnapshot): SamuraiSyncMergeResult =
+        applySamuraiSyncSnapshot(expectedLocalSnapshot = null, snapshot = snapshot)
+
+    internal fun applySamuraiSyncSnapshotIfUnchanged(
+        expectedLocalSnapshot: SamuraiSyncSnapshot,
+        snapshot: SamuraiSyncSnapshot,
+    ): SamuraiSyncMergeResult = applySamuraiSyncSnapshot(expectedLocalSnapshot, snapshot)
+
+    private fun applySamuraiSyncSnapshot(
+        expectedLocalSnapshot: SamuraiSyncSnapshot?,
+        snapshot: SamuraiSyncSnapshot,
+    ): SamuraiSyncMergeResult {
         val db = writableDatabase
         var clientsApplied = 0
         var projectsApplied = 0
@@ -1314,6 +1326,9 @@ class LocalDatabase internal constructor(context: Context, config: EncryptedData
         var projectsSkipped = 0
         db.beginTransaction()
         try {
+            if (expectedLocalSnapshot != null && samuraiSyncSnapshot(db) != expectedLocalSnapshot) {
+                throw SamuraiSyncLocalChangedException()
+            }
             snapshot.clients.forEach { client ->
                 val phoneKey = normalizePhoneKey(client.phone)
                 if (phoneKey.length < 5) {
@@ -1396,6 +1411,7 @@ class LocalDatabase internal constructor(context: Context, config: EncryptedData
     }
 
     internal fun resolveSamuraiSyncConflicts(
+        expectedLocalSnapshot: SamuraiSyncSnapshot,
         remoteSnapshot: SamuraiSyncSnapshot,
         conflicts: List<SamuraiSyncConflict>,
         resolutions: Map<String, SamuraiSyncResolution>,
@@ -1406,6 +1422,9 @@ class LocalDatabase internal constructor(context: Context, config: EncryptedData
         val remoteProjects = remoteSnapshot.projects.associateBy(SamuraiSyncProject::id)
         db.beginTransaction()
         try {
+            if (samuraiSyncSnapshot(db) != expectedLocalSnapshot) {
+                throw SamuraiSyncLocalChangedException()
+            }
             conflicts.forEach { conflict ->
                 when (conflict.entityType) {
                     SamuraiSyncEntityType.CLIENT -> {

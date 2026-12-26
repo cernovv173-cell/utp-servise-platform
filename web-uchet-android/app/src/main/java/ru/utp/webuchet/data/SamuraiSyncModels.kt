@@ -39,6 +39,10 @@ internal data class SamuraiSyncMergeResult(
     val projectsSkipped: Int,
 )
 
+internal class SamuraiSyncLocalChangedException : IllegalStateException(
+    "Записи на телефоне изменились во время синхронизации. Повторите проверку; данные не заменены.",
+)
+
 internal enum class SamuraiSyncEntityType { CLIENT, PROJECT }
 
 internal enum class SamuraiSyncResolution { KEEP_PHONE, KEEP_SITE }
